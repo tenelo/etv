@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "322037753000",
+    "project_id": "app-etv",
+    "storage_bucket": "app-etv.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:322037753000:android:78c5d7efa5ed505ef6ce9d",
+        "android_client_info": {
+          "package_name": "com.example.etv"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyACJ4Pcvpyo3UV7Kd05vuA7YqlbpQPb6RA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

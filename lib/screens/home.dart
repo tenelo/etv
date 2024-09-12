@@ -22,9 +22,6 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  /*  final TextEditingController nomController = TextEditingController();
-  final TextEditingController contactController = TextEditingController();
-  final TextEditingController heureController = TextEditingController();*/
 
   final TextEditingController _dateController = TextEditingController();
 
@@ -1002,21 +999,18 @@ class _HomeState extends State<Home> {
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop();
-                    /*
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const Home(),
-                      ),
-                    );*/
                   },
-                  child: const Text("Annuler"),
+                  child: Text("Annuler",
+                    style: TextStyle(color: Config.colors.couleurSecondaireA),),
                 ),
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: const Text("OK"),
+                  child: Text(
+                    "OK",
+                    style: TextStyle(color: Config.colors.couleurSecondaireA),
+                  ),
                 ),
               ],
             )
