@@ -22,7 +22,6 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-
   final TextEditingController _dateController = TextEditingController();
 
   DateTime? dateChoisie;
@@ -427,7 +426,7 @@ class _HomeState extends State<Home> {
               ),
               child: Padding(
                 padding: const EdgeInsets.only(
-                    left: 16, top: 20.0, right: 16, bottom: 20),
+                    left: 14, top: 20.0, right: 14, bottom: 20),
                 child: Form(
                   key: _formKey,
                   child: Center(
@@ -596,7 +595,66 @@ class _HomeState extends State<Home> {
                                 ),
                               ),
                             ),
+
                             // DATE
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                  left: 8.0, top: 4.0, right: 8.0, bottom: 2.0),
+                              child: GestureDetector(
+                                onTap: () async {
+                                  DateTime? selectedDate =
+                                      await _selectionDate(context);
+                                  if (selectedDate != null) {
+                                    setState(() {
+                                      _dateSelectionnee = selectedDate;
+                                    });
+                                  }
+                                },
+                                child: SizedBox(
+                                  height: 78,
+                                  width: double.infinity,
+                                  child: Card(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(6),
+                                      side: BorderSide(
+                                        color: Config.colors.couleurSecondaireA,
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8.0),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            _dateSelectionnee == null
+                                                ? 'Sélectionner la date'
+                                                : DateFormat('EEEE d MMMM y',
+                                                        'fr_FR')
+                                                    .format(_dateSelectionnee!),
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              color: _dateSelectionnee == null
+                                                  ? Config
+                                                      .colors.couleurSecondaireA
+                                                  : Colors.black,
+                                            ),
+                                          ),
+                                          Icon(
+                                            Icons.calendar_month_outlined,
+                                            color: Config
+                                                .colors.couleurSecondaireA,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            /*  // DATE
                             Padding(
                               padding: const EdgeInsets.only(
                                   left: 8.0, top: 4.0, right: 8.0, bottom: 2.0),
@@ -696,7 +754,7 @@ class _HomeState extends State<Home> {
                                       },
                                     ),
                                   )),
-                            ),
+                            ), */
                             // HEURE
                             Padding(
                               padding: const EdgeInsets.only(
@@ -1000,8 +1058,10 @@ class _HomeState extends State<Home> {
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: Text("Annuler",
-                    style: TextStyle(color: Config.colors.couleurSecondaireA),),
+                  child: Text(
+                    "Annuler",
+                    style: TextStyle(color: Config.colors.couleurSecondaireA),
+                  ),
                 ),
                 TextButton(
                   onPressed: () {
