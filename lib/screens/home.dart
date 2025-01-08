@@ -47,7 +47,6 @@ class _HomeState extends State<Home> {
   ];
   String? departSelectionne;
   String? destinationSelectionnee;
-  bool _isLoading = false;
   DateTime? _dateSelectionnee;
   TimeOfDay? heureSelectionnee;
 
@@ -622,24 +621,37 @@ class _HomeState extends State<Home> {
                                     ),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 8.0),
+                                          horizontal: 10.0),
                                       child: Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Text(
-                                            _dateSelectionnee == null
-                                                ? 'Sélectionner la date'
-                                                : DateFormat('EEEE d MMMM y',
-                                                        'fr_FR')
-                                                    .format(_dateSelectionnee!),
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              color: _dateSelectionnee == null
-                                                  ? Config
-                                                      .colors.couleurSecondaireA
-                                                  : Colors.black,
-                                            ),
+                                          Row(
+                                            children: [
+                                              Text(
+                                                _dateSelectionnee == null
+                                                    ? 'Sélectionner la date '
+                                                    : DateFormat(
+                                                            'EEEE d MMMM y',
+                                                            'fr_FR')
+                                                        .format(
+                                                            _dateSelectionnee!),
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  color: _dateSelectionnee ==
+                                                          null
+                                                      ? Config.colors
+                                                          .couleurSecondaireA
+                                                      : Colors.black,
+                                                ),
+                                              ),
+                                              Icon(
+                                                size: 26,
+                                                Icons.arrow_drop_down_outlined,
+                                                color: Config
+                                                    .colors.couleurSecondaireA,
+                                              ),
+                                            ],
                                           ),
                                           Icon(
                                             Icons.calendar_month_outlined,
@@ -653,108 +665,6 @@ class _HomeState extends State<Home> {
                                 ),
                               ),
                             ),
-
-                            /*  // DATE
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                  left: 8.0, top: 4.0, right: 8.0, bottom: 2.0),
-                              child: SizedBox(
-                                  height: 78,
-                                  width: double.infinity,
-                                  // Sélection de la date
-                                  child: Card(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                      side: BorderSide(
-                                        color: Config.colors.couleurSecondaireA,
-                                      ),
-                                    ),
-                                    child: FormField<DateTime?>(
-                                      validator: (value) {
-                                        if (value == null) {
-                                          return 'Date non sélectionnée';
-                                        }
-                                        return null;
-                                      },
-                                      builder:
-                                          (FormFieldState<DateTime?> state) {
-                                        return Column(
-                                          children: [
-                                            GestureDetector(
-                                              onTap: () async {
-                                                DateTime? selectedDate =
-                                                    await _selectionDate(
-                                                        context);
-                                                if (selectedDate != null) {
-                                                  setState(() {
-                                                    _dateSelectionnee =
-                                                        selectedDate;
-                                                    state.didChange(
-                                                        selectedDate); // Notifie le changement
-                                                  });
-                                                }
-                                              },
-                                              child: Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceAround,
-                                                children: [
-                                                  TextButton(
-                                                    onPressed: () async {
-                                                      DateTime? selectedDate =
-                                                          await _selectionDate(
-                                                              context);
-                                                      if (selectedDate !=
-                                                          null) {
-                                                        setState(() {
-                                                          _dateSelectionnee =
-                                                              selectedDate;
-                                                          state.didChange(
-                                                              selectedDate); // Notifie le changement
-                                                        });
-                                                      }
-                                                    },
-                                                    child: _dateSelectionnee ==
-                                                            null
-                                                        ? Text(
-                                                            'Sélectionner la date',
-                                                            style: TextStyle(
-                                                              fontSize: 14,
-                                                              color: Config
-                                                                  .colors
-                                                                  .couleurSecondaireA,
-                                                            ),
-                                                          )
-                                                        : Text(
-                                                            '${DateFormat('EEEE d MMMM y', 'fr_FR').format(_dateSelectionnee!)}',
-                                                            style: TextStyle(
-                                                              color:
-                                                                  Colors.black,
-                                                            ),
-                                                          ),
-                                                  ),
-                                                  Icon(
-                                                    Icons
-                                                        .calendar_month_outlined, // Icône de calendrier
-                                                    color: Config.colors
-                                                        .couleurSecondaireA,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            if (state.hasError)
-                                              Text(
-                                                state.errorText ?? '',
-                                                style: TextStyle(
-                                                  color: Colors.red,
-                                                ),
-                                              ),
-                                          ],
-                                        );
-                                      },
-                                    ),
-                                  )),
-                            ), */
                             // HEURE
                             Padding(
                               padding: const EdgeInsets.only(
@@ -762,77 +672,50 @@ class _HomeState extends State<Home> {
                               child: SizedBox(
                                 height: 78,
                                 width: double.infinity,
-                                // Sélection de l'heure
-                                child: Card(
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                    side: BorderSide(
-                                      color: Config.colors.couleurSecondaireA,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceAround,
-                                    children: [
-                                      FormField<String>(
-                                        validator: (value) {
-                                          if (value == null || value.isEmpty) {
-                                            return 'Heure non sélectionnée';
-                                          }
-                                          return null;
-                                        },
-                                        builder:
-                                            (FormFieldState<String> state) {
-                                          return Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              DropdownButton<String>(
-                                                hint: Text(
-                                                  'Heure de départ',
-                                                  style: TextStyle(
-                                                    fontSize: 14,
-                                                    color: Config.colors
-                                                        .couleurSecondaireA,
-                                                  ),
-                                                ),
-                                                iconSize: 26,
-                                                value: heureSelectionne,
-                                                iconEnabledColor: Config
-                                                    .colors.couleurSecondaireA,
-                                                onChanged: (String? _heure) {
-                                                  setState(() {
-                                                    heureSelectionne = _heure;
-                                                    state.didChange(
-                                                        _heure); // Notifie le changement
-                                                  });
-                                                },
-                                                items: listeHeures.map<
-                                                        DropdownMenuItem<
-                                                            String>>(
-                                                    (String value) {
-                                                  return DropdownMenuItem<
-                                                      String>(
-                                                    value: value,
-                                                    child: Text(value),
-                                                  );
-                                                }).toList(),
-                                              ),
-                                              if (state.hasError)
-                                                Text(
-                                                  state.errorText ?? '',
-                                                  style: TextStyle(
-                                                      color: Colors.red),
-                                                ),
-                                            ],
-                                          );
-                                        },
+                                child: GestureDetector(
+                                  onTap: () {
+                                    _showHeureDeDepart(context);
+                                  },
+                                  child: Card(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(6),
+                                      side: BorderSide(
+                                        color: Config.colors.couleurSecondaireA,
                                       ),
-                                      Icon(
-                                          color:
-                                              Config.colors.couleurSecondaireA,
-                                          Icons.access_time),
-                                    ],
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(10.0),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Text(
+                                                heureSelectionne ??
+                                                    'Heure de départ ',
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  color: Config.colors
+                                                      .couleurSecondaireA,
+                                                ),
+                                              ),
+                                              Icon(
+                                                size: 26,
+                                                Icons.arrow_drop_down_outlined,
+                                                color: Config
+                                                    .colors.couleurSecondaireA,
+                                              ),
+                                            ],
+                                          ),
+                                          Icon(
+                                            Icons.access_time,
+                                            color: Config
+                                                .colors.couleurSecondaireA,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1033,6 +916,39 @@ class _HomeState extends State<Home> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
+  }
+
+  void _showHeureDeDepart(BuildContext context) async {
+    // Récupérer les dimensions de l'écran
+    final RenderBox overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final Size screenSize = overlay.size;
+
+    // Calculer les positions centrales
+    double centerX = screenSize.width / 2;
+    double centerY = screenSize.height / 2;
+
+    final selectedHour = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        centerX - 100, // Décaler légèrement vers la gauche pour centrer
+        centerY - 100, // Décaler légèrement vers le haut pour centrer
+        centerX + 100, // Décaler légèrement vers la droite
+        centerY + 100, // Décaler légèrement vers le bas
+      ),
+      items: listeHeures.map((String hour) {
+        return PopupMenuItem<String>(
+          value: hour,
+          child: Text(hour),
+        );
+      }).toList(),
+    );
+
+    if (selectedHour != null) {
+      setState(() {
+        heureSelectionne = selectedHour;
+      });
+    }
   }
 
   void _afficherConfirmation() {

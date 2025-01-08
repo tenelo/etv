@@ -49,6 +49,11 @@ dev_dependencies:
   flutter_native_splash: ^2.4.1
   flutter_launcher_icons: ^0.13.1
 
+#flutter pub run flutter_native_splash:create
+flutter_native_splash:
+  image: "assets/splash.png"
+  color: "#FFFFFF"
+
 #flutter pub run flutter_launcher_icons:main
 flutter_icons:
   android: true
