@@ -1,16 +1,47 @@
 import 'dart:math';
 
+import 'package:etv/bloc/bloc.dart';
 import 'package:etv/config/config.dart';
+import 'package:etv/firebase_options.dart';
 import 'package:etv/screens/home.dart';
 import 'package:etv/screens/termesDutilisation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-int? tailleEcran;
+DateTime? dateActuelle = DateTime.now();
+DateTime? aujourdhui =
+    DateTime.utc(dateActuelle!.year, dateActuelle!.month, dateActuelle!.day);
+DateTime? dateDemain = DateTime.utc(
+    dateActuelle!.year, dateActuelle!.month, dateActuelle!.day + 1);
+DateTime? dateApresDemain = DateTime.utc(
+    dateActuelle!.year, dateActuelle!.month, dateActuelle!.day + 2);
+String? dateFormatee, idMois, idMoisAnnee, idAnnee;
 
-void main() {
+final user = FirebaseAuth.instance.currentUser;
+
+int? tailleEcran;
+void main() async {
+  // S'assure que les bindings sont initialisés avant toute opération asynchrone
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Désactive la rotation de l'écran en mode paysage
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+
+  // Initialise Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Lance l'application une fois que tout est prêt
   runApp(const MyApp());
 }
 
@@ -20,24 +51,27 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     tailleEcran = calculeTailleEcran(context).round();
-    return MaterialApp(
-      title: 'ETV',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-            //const Color.fromARGB(255, 183, 154, 58)
-            seedColor: Config.colors.couleurSecondaireA),
-        useMaterial3: true,
+    return BlocProvider(
+      create: (context) => BlocCompteur(),
+      child: MaterialApp(
+        title: 'ETV',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+              //const Color.fromARGB(255, 183, 154, 58)
+              seedColor: Config.colors.couleurSecondaireA),
+          useMaterial3: true,
+        ),
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('fr', ''),
+        ],
+        home: const MonSplashScreen(),
       ),
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [
-        Locale('fr', ''),
-      ],
-      home: const MonSplashScreen(),
     );
   }
 }

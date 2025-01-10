@@ -1,4 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:etv/authentification/connection.dart';
 import 'package:etv/config/config.dart';
+import 'package:etv/screens/choixPlace.dart';
+import 'package:etv/screens/commande.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:text_scroll/text_scroll.dart';
@@ -13,6 +18,7 @@ DateTime? dateApresDemain = DateTime.utc(
 var idDate;
 var idMoisAnnee;
 var idAnnee;
+User? user;
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -23,7 +29,8 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   final TextEditingController _dateController = TextEditingController();
-
+  final TextEditingController _nomController = TextEditingController();
+  final TextEditingController _contactController = TextEditingController();
   DateTime? dateChoisie;
   String? heureSelectionne;
   TimeOfDay? heureChoisie;
@@ -49,6 +56,10 @@ class _HomeState extends State<Home> {
   String? destinationSelectionnee;
   DateTime? _dateSelectionnee;
   TimeOfDay? heureSelectionnee;
+  Map<String, dynamic>? userData;
+  int? prix;
+  bool _isLoading = false;
+  final _formKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -57,161 +68,115 @@ class _HomeState extends State<Home> {
     _mettreAJourDestinations();
   }
 
-  void _mettreAJourDestinations() {
-    // Vérifie si le départ sélectionné est identique à la destination
-    if (departSelectionne != null &&
-        destinationSelectionnee == departSelectionne) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            title: Center(
-              child: Text(
-                'Attentions',
-                style: TextStyle(color: Config.colors.couleurPrimaireA),
-              ),
-            ),
-            content:
-                Text('La destination ne peut pas être identique au départ.'),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).pop(); // Ferme le pop-up
-                },
-                child: Text(
-                  'OK',
-                  style: TextStyle(color: Config.colors.couleurSecondaireA),
-                ),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      // Si le départ et la destination sont différents, mettre à jour la liste des destinations
-      setState(() {
-        if (departSelectionne != null) {
-          listeDestinations = listeDestinations
-              .where((destination) => destination != departSelectionne)
-              .toList();
-        } else {
-          // Réinitialisez la liste des destinations si aucun départ n'est sélectionné
-          listeDestinations = [
-            'Ouangolodougou',
-            'Ferké',
-            'Tafiré',
-            'Niakara',
-            'Katiola',
-            'Bouaké',
-            'Yamoussoukro',
-            'Abidjan'
-          ];
-        }
-      });
+  Future<Map<String, dynamic>?> InformationsUtilisateur() async {
+    user = FirebaseAuth.instance.currentUser;
+
+    // Vérifier si l'utilisateur est null
+    if (user == null) {
+      return null; // Arrêter l'exécution si l'utilisateur est null
     }
-  }
 
-  void _verifierDestination() {
-    if (destinationSelectionnee == departSelectionne) {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            title: Center(
-              child: Text(
-                'Attentions',
-                style: TextStyle(color: Config.colors.couleurPrimaireA),
+    try {
+      // Récupérer le document de l'utilisateur depuis Firestore
+      DocumentSnapshot documentSnapshot = await FirebaseFirestore.instance
+          .collection('utilisateurs')
+          .doc(user!.uid)
+          .get();
+
+      // Vérifier si le document existe
+      if (!documentSnapshot.exists) {
+        return null; // Arrêter l'exécution si le document n'existe pas
+      }
+
+      // Extraire les informations du document
+      Map<String, dynamic> userData =
+          documentSnapshot.data() as Map<String, dynamic>;
+      int points = userData['points'] ?? 0;
+
+      // Vérifier si les points de l'utilisateur sont égaux à 0
+      if (points == 0) {
+        // Afficher une alerte et retourner null
+        showDialog(
+          context: context,
+          builder: (BuildContext context) {
+            return AlertDialog(
+              title: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.warning,
+                    color: Colors.orange,
+                  ),
+                  SizedBox(width: 8), // Espacement entre l'icône et le texte
+                  Text(
+                    'Alerte',
+                    style: TextStyle(
+                      color: Colors.orange,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            content:
-                Text('La destination ne peut pas être identique au départ.'),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    // Réinitialiser les sélections de départ et destination
-                    departSelectionne = null;
-                    destinationSelectionnee = null;
-
-                    // Réinitialiser les listes de départ et destination
-                    listeDeparts = [
-                      'Ouangolodougou',
-                      'Ferké',
-                      'Bouaké',
-                      'Yamoussoukro',
-                      'Abidjan'
-                    ];
-
-                    listeDestinations = [
-                      'Ouangolodougou',
-                      'Ferké',
-                      'Tafiré',
-                      'Niakara',
-                      'Katiola',
-                      'Bouaké',
-                      'Yamoussoukro',
-                      'Abidjan'
-                    ];
-                  });
-
-                  Navigator.of(context).pop(); // Fermer le pop-up
-                },
-                child: Text(
-                  'OK',
-                  style: TextStyle(color: Config.colors.couleurSecondaireA),
+              content: Text(
+                'Votre profil est soumis à une restriction, \nveuillez contacter l\'administrateur MVST Mobile.',
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop(); // Ferme l'alerte
+                  },
+                  child: Text(
+                    'OK',
+                    style: TextStyle(
+                      color: Colors.orange,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      // Si la destination et le départ sont différents, continuer normalement
-      // Logique pour continuer le traitement ici si nécessaire
-    }
-  }
-
-  void _verifierDepart() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Center(
-            child: Text(
-              'Attentions',
-              style: TextStyle(color: Config.colors.couleurPrimaireA),
-            ),
-          ),
-          content: Text(
-              'Le départ et la destination ne peuvent pas être identiques.'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                // Ferme le pop-up et réinitialise la destination
-                setState(() {
-                  destinationSelectionnee = null; // Efface la destination
-                  listeDestinations = [
-                    'Ouangolodougou',
-                    'Ferké',
-                    'Tafiré',
-                    'Niakara',
-                    'Katiola',
-                    'Bouaké',
-                    'Yamoussoukro',
-                    'Abidjan'
-                  ]; // Réinitialise la liste des destinations
-                });
-                Navigator.of(context).pop(); // Ferme le pop-up
-              },
-              child: Text(
-                'OK',
-                style: TextStyle(color: Config.colors.couleurSecondaireA),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
-      },
-    );
+
+        return null; // Arrêter l'exécution si les points sont à 0
+      }
+
+      // Retourner les informations utilisateur
+      return {
+        'nom': userData['nom'] ?? '',
+        'prenoms': userData['prenoms'] ?? '',
+        'telephone': userData['telephone'] ?? '',
+      };
+    } catch (e) {
+      return null; // Arrêter l'exécution en cas d'erreur
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getPrixDesTickets() async {
+    // Établir la connexion
+    final conn = await Connexion.connexionDB();
+
+    // Exécuter la requête
+    final results = await conn.query('SELECT axe, prix FROM PrixDesTickets');
+
+    // Transformer les résultats en une liste de maps
+    final List<Map<String, dynamic>> data = results.map((_prix) {
+      return {'axe': _prix['axe'], 'prix': _prix['prix']};
+    }).toList();
+
+    // Fermer la connexion
+    await conn.close();
+
+    return data;
+  }
+
+  Future<void> recuperationAffectationPrix() async {
+    List<Map<String, dynamic>> data = await getPrixDesTickets();
+    setState(() {
+      for (var item in data) {
+        prixDesBillets[item['axe']] = item['prix'];
+      }
+    });
   }
 
   Future<DateTime?> _selectionDate(BuildContext context) async {
@@ -233,12 +198,9 @@ class _HomeState extends State<Home> {
       }
       return choixDeDate;
     } catch (error) {
-      print("Erreur lors de la sélection de la date: $error");
       return null;
     }
   }
-
-  final _formKey = GlobalKey<FormState>();
 
   @override
   Widget build(BuildContext context) {
@@ -469,7 +431,7 @@ class _HomeState extends State<Home> {
                                             children: [
                                               DropdownButton<String>(
                                                 hint: Text(
-                                                  'Sélectionner Depart',
+                                                  ' Sélectionner Depart',
                                                   style: TextStyle(
                                                     fontSize: 14,
                                                     color: Config.colors
@@ -720,35 +682,132 @@ class _HomeState extends State<Home> {
                                 ),
                               ),
                             ),
+
                             // BOUTON
-                            Padding(
-                              padding:
-                                  const EdgeInsets.only(top: 12, bottom: 12),
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  // Vérification de la validité du formulaire
-                                  if (_formKey.currentState!.validate()) {
-                                    _afficherConfirmation();
-                                  } else {}
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
-                                    side: BorderSide(
-                                      color: Config.colors.couleurSecondaireA,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
+                                  child: ElevatedButton(
+                                    onPressed: _isLoading
+                                        ? null // Désactive le bouton pendant le chargement
+                                        : () async {
+                                            // Vérification de la validité du formulaire
+                                            if (_formKey.currentState!
+                                                .validate()) {
+                                              setState(() {
+                                                _isLoading = true;
+                                              });
+
+                                              try {
+                                                // Vérifie si l'utilisateur est connecté
+                                                final _user = FirebaseAuth
+                                                    .instance.currentUser;
+                                                if (_user != null) {
+                                                  setState(() {
+                                                    user = _user;
+                                                  });
+
+                                                  // Récupère les informations utilisateur
+                                                  Map<String, dynamic>? data =
+                                                      await InformationsUtilisateur();
+                                                  if (data == null) {
+                                                    return; // Arrêter ici si les données utilisateur ne sont pas valides
+                                                  }
+
+                                                  setState(() {
+                                                    userData = data;
+                                                    _nomController.text =
+                                                        "${userData!['nom']} ${userData!['prenoms']}";
+                                                    _contactController.text =
+                                                        userData!['telephone'];
+                                                  });
+
+                                                  // Récupérer et affecter les prix des billets
+                                                  await recuperationAffectationPrix();
+
+                                                  String cle =
+                                                      "$departSelectionne $destinationSelectionnee";
+
+                                                  // Vérifie le prix pour la clé sélectionnée
+                                                  if (prixDesBillets
+                                                      .containsKey(cle)) {
+                                                    prix = prixDesBillets[cle];
+
+                                                    // Affiche la confirmation
+                                                    _afficherConfirmation();
+                                                  } else {
+                                                    // Affiche une erreur si le prix n'est pas trouvé
+                                                    throw Exception(
+                                                        'Prix non trouvé pour $cle');
+                                                  }
+                                                } else {
+                                                  // Redirige vers la page de connexion si non connecté
+                                                  Navigator.push(
+                                                    context,
+                                                    MaterialPageRoute(
+                                                        builder: (context) =>
+                                                            const Login()),
+                                                  );
+                                                }
+                                              } catch (e) {
+                                                // Gère les erreurs
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                        'Erreur : ${e.toString()}'),
+                                                  ),
+                                                );
+                                              } finally {
+                                                // Désactive l'indicateur de chargement
+                                                setState(() {
+                                                  _isLoading = false;
+                                                });
+                                              }
+                                            }
+                                          },
+                                    style: ElevatedButton.styleFrom(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(6),
+                                        side: BorderSide(
+                                            color: Config
+                                                .colors.couleurSecondaireA),
+                                      ),
                                     ),
+                                    child: _isLoading
+                                        ? SizedBox(
+                                            child: CircularProgressIndicator(
+                                              color: Config
+                                                  .colors.couleurSecondaireA,
+                                              strokeWidth: 3,
+                                            ),
+                                          )
+                                        : Text(
+                                            "Choisir une place",
+                                            style: TextStyle(
+                                              color: Config
+                                                  .colors.couleurPrimaireA,
+                                              fontFamily: 'Lora',
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
                                   ),
                                 ),
-                                child: Text(
-                                  "Choisir une place",
-                                  style: TextStyle(
-                                    color: Config.colors.couleurPrimaireA,
-                                    fontFamily: 'Lora',
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                IconButton(
+                                  icon: const Icon(Icons.refresh_sharp),
+                                  iconSize: 30,
+                                  color: Config.colors.couleurSecondaireA,
+                                  onPressed: () {
+                                    // Rafraîchir la page en recréant l'état actuel
+                                    setState(() {});
+                                  },
                                 ),
-                              ),
+                              ],
                             ),
+
                             // ZONE D'AFFICHAGE
                             Padding(
                               padding: const EdgeInsets.all(8.0),
@@ -960,12 +1019,56 @@ class _HomeState extends State<Home> {
             "Confirmez votre trajet",
             textAlign: TextAlign.center,
             style: TextStyle(
-                color: Config.colors.couleurPrimaireA,
-                fontWeight: FontWeight.bold,
-                fontSize: 20),
+              color: Config.colors.couleurPrimaireA,
+              fontWeight: FontWeight.bold,
+              fontSize: 20,
+            ),
           ),
-          content: Text(
-              "Départ : ${departSelectionne}\nDestination : ${destinationSelectionnee}\nTarif : ${4000} f"),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text("Départ : ${departSelectionne ?? 'Non spécifié'}"),
+              Text(
+                  "Destination : ${destinationSelectionnee ?? 'Non spécifiée'}"),
+              Text("Tarif : $prix f"),
+              Row(
+                children: [
+                  Text('Passager : '),
+                  Expanded(
+                    child: _construireTextField(
+                      controller: _nomController,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Veuillez entrer votre nom';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Text('Telephone : '),
+                  Expanded(
+                    child: _construireTextField(
+                      controller: _contactController,
+                      keyboardType: TextInputType.phone,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Veuillez entrer votre nom';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              Text(" ${userData!['nom']} ${userData!['prenoms']}"),
+              Text(userData!['telephone']),
+            ],
+          ),
           actions: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -980,8 +1083,36 @@ class _HomeState extends State<Home> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
+                  onPressed: () async {
+                    if (_isLoading) return; // Empêche plusieurs clics
+                    setState(() {
+                      _isLoading = true;
+                    });
+
+                    // Sinon, navigation vers la page de commande
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ChoixPlaces(
+                          idDate: dateFormatee!,
+                          id: user!.uid,
+                          depart: departSelectionne!,
+                          destination: destinationSelectionnee!,
+                          nom: _nomController.text,
+                          contact: _contactController.text,
+                          date: _dateController.text,
+                          heure: heureSelectionne!,
+                          prixDuBillet: prix!,
+                          mois: idMois!,
+                          moisAnnee: idMoisAnnee!,
+                          annee: idAnnee!,
+                        ),
+                      ),
+                    );
+
+                    setState(() {
+                      _isLoading = false;
+                    });
                   },
                   child: Text(
                     "OK",
@@ -989,10 +1120,210 @@ class _HomeState extends State<Home> {
                   ),
                 ),
               ],
-            )
+            ),
           ],
         );
       },
     );
   }
+
+  void _mettreAJourDestinations() {
+    // Vérifie si le départ sélectionné est identique à la destination
+    if (departSelectionne != null &&
+        destinationSelectionnee == departSelectionne) {
+      showDialog(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Center(
+              child: Text(
+                'Attentions',
+                style: TextStyle(color: Config.colors.couleurPrimaireA),
+              ),
+            ),
+            content:
+                Text('La destination ne peut pas être identique au départ.'),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop(); // Ferme le pop-up
+                },
+                child: Text(
+                  'OK',
+                  style: TextStyle(color: Config.colors.couleurSecondaireA),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    } else {
+      // Si le départ et la destination sont différents, mettre à jour la liste des destinations
+      setState(() {
+        if (departSelectionne != null) {
+          listeDestinations = listeDestinations
+              .where((destination) => destination != departSelectionne)
+              .toList();
+        } else {
+          // Réinitialisez la liste des destinations si aucun départ n'est sélectionné
+          listeDestinations = [
+            'Ouangolodougou',
+            'Ferké',
+            'Tafiré',
+            'Niakara',
+            'Katiola',
+            'Bouaké',
+            'Yamoussoukro',
+            'Abidjan'
+          ];
+        }
+      });
+    }
+  }
+
+  void _verifierDestination() {
+    if (destinationSelectionnee == departSelectionne) {
+      showDialog(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Center(
+              child: Text(
+                'Attentions',
+                style: TextStyle(color: Config.colors.couleurPrimaireA),
+              ),
+            ),
+            content:
+                Text('La destination ne peut pas être identique au départ.'),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    // Réinitialiser les sélections de départ et destination
+                    departSelectionne = null;
+                    destinationSelectionnee = null;
+
+                    // Réinitialiser les listes de départ et destination
+                    listeDeparts = [
+                      'Ouangolodougou',
+                      'Ferké',
+                      'Bouaké',
+                      'Yamoussoukro',
+                      'Abidjan'
+                    ];
+
+                    listeDestinations = [
+                      'Ouangolodougou',
+                      'Ferké',
+                      'Tafiré',
+                      'Niakara',
+                      'Katiola',
+                      'Bouaké',
+                      'Yamoussoukro',
+                      'Abidjan'
+                    ];
+                  });
+
+                  Navigator.of(context).pop(); // Fermer le pop-up
+                },
+                child: Text(
+                  'OK',
+                  style: TextStyle(color: Config.colors.couleurSecondaireA),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    } else {}
+  }
+
+  void _verifierDepart() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Center(
+            child: Text(
+              'Attentions',
+              style: TextStyle(color: Config.colors.couleurPrimaireA),
+            ),
+          ),
+          content: Text(
+              'Le départ et la destination ne peuvent pas être identiques.'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                // Ferme le pop-up et réinitialise la destination
+                setState(() {
+                  destinationSelectionnee = null; // Efface la destination
+                  listeDestinations = [
+                    'Ouangolodougou',
+                    'Ferké',
+                    'Tafiré',
+                    'Niakara',
+                    'Katiola',
+                    'Bouaké',
+                    'Yamoussoukro',
+                    'Abidjan'
+                  ]; // Réinitialise la liste des destinations
+                });
+                Navigator.of(context).pop(); // Ferme le pop-up
+              },
+              child: Text(
+                'OK',
+                style: TextStyle(color: Config.colors.couleurSecondaireA),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+void deconnexion(BuildContext context) async {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  await _auth.signOut();
+  Navigator.pushAndRemoveUntil(
+    context,
+    MaterialPageRoute(builder: (BuildContext context) => const Login()),
+    (route) => false,
+  );
+}
+
+void showIncompleteFieldsSnackBar(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      duration: Duration(seconds: 8),
+      backgroundColor: Color.fromARGB(255, 241, 94, 94),
+      content: Text(
+        'Vous n\'êtes pas authentifié, allez dans Paramètres puis Profil pour créer votre compte',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+      ),
+    ),
+  );
+}
+
+Map<String, int> prixDesBillets = {};
+TextFormField _construireTextField({
+  required TextEditingController controller,
+  TextInputType keyboardType = TextInputType.text,
+  required String? Function(String?) validator,
+}) {
+  return TextFormField(
+    controller: controller,
+    keyboardType: keyboardType,
+    decoration: InputDecoration(
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.bold,
+        color: Config.colors.bleuFonce,
+      ),
+      // Supprimer les bordures
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+    ),
+    validator: validator,
+  );
 }

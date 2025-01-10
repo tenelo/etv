@@ -1,13 +1,52 @@
 {
   "project_info": {
-    "project_number": "322037753000",
-    "project_id": "app-etv",
-    "storage_bucket": "app-etv.appspot.com"
+    "project_number": "507287568722",
+    "firebase_url": "https://application-mobile-mvst-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "application-mobile-mvst",
+    "storage_bucket": "application-mobile-mvst.appspot.com"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:322037753000:android:78c5d7efa5ed505ef6ce9d",
+        "mobilesdk_app_id": "1:507287568722:android:d2e4b2637222b13f3dfa8b",
+        "android_client_info": {
+          "package_name": "app.mvst.mvst_admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDTtjEN24HL0wIFHL0-zHtPPNssb8two6Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:507287568722:android:cefbacb2b43725383dfa8b",
+        "android_client_info": {
+          "package_name": "com.app.mvst"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDTtjEN24HL0wIFHL0-zHtPPNssb8two6Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:507287568722:android:465cdca15c242f5f3dfa8b",
         "android_client_info": {
           "package_name": "com.example.etv"
         }
@@ -15,7 +54,26 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyACJ4Pcvpyo3UV7Kd05vuA7YqlbpQPb6RA"
+          "current_key": "AIzaSyDTtjEN24HL0wIFHL0-zHtPPNssb8two6Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:507287568722:android:c0c2844167f51beb3dfa8b",
+        "android_client_info": {
+          "package_name": "tenelo.app.mvst_admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDTtjEN24HL0wIFHL0-zHtPPNssb8two6Y"
         }
       ],
       "services": {
