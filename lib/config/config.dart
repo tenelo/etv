@@ -11,6 +11,7 @@ class _Color {
   final couleurPrimaireA = const Color(0xFFb80916);
   final couleurPrimaireB = const Color(0xFF940002);
   final couleurPrimaireC = const Color(0xFFaf0000);
+  final interieurDuCar = const Color.fromARGB(121, 245, 210, 210);
   final couleurSecondaireA = const Color(0xFFf4a52e);
   final couleurSecondaireB = const Color(0xFFf29400);
   final couleurTertiaire = const Color(0xFFfbe995);

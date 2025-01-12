@@ -121,7 +121,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color.fromARGB(93, 12, 134, 195),
+      //backgroundColor: const Color.fromARGB(93, 12, 134, 195),
       appBar: AppBar(
         toolbarHeight: 40,
         iconTheme: const IconThemeData(
@@ -131,11 +131,12 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
           child: Text(
             "${widget.depart} -> ${widget.destination}  ${widget.heure} h",
             style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.bold),
+                fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold),
+            maxLines: 2,
           ),
         ),
         centerTitle: true,
-        backgroundColor: const Color.fromARGB(132, 5, 82, 121),
+        backgroundColor: Config.colors.couleurPrimaireA,
         actions: [
           BlocBuilder<BlocCompteur, CompteurState>(
             builder: (context, state) {
@@ -187,7 +188,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                 },
                 icon: badges.Badge(
                   badgeStyle: const badges.BadgeStyle(
-                    badgeColor: Color.fromARGB(255, 153, 228, 255),
+                    badgeColor: Colors.white,
                   ),
                   badgeAnimation: const badges.BadgeAnimation.fade(),
                   position: badges.BadgePosition.topEnd(top: -12, end: -10),
@@ -210,22 +211,29 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(child: Text('Erreur'))
+              ? Center(
+                  child: Text(
+                  'Veuillez reprendre le processus',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold),
+                ))
               : Container(
                   color: const Color.fromARGB(69, 191, 217, 248),
                   child: Center(
                     child: SizedBox(
-                      height: MediaQuery.of(context).size.height * 0.80,
-                      width: MediaQuery.of(context).size.width * 0.70,
+                      height: MediaQuery.of(context).size.height * 0.81,
+                      width: MediaQuery.of(context).size.width * 0.71,
                       child: Padding(
                         padding: const EdgeInsets.all(1.5),
                         child: Container(
                           decoration: BoxDecoration(
-                            border: Border.all(color: Config.colors.jauneBlanc),
+                            border: Border.all(
+                                width: 1.5,
+                                color: Config.colors.couleurPrimaireA),
                             borderRadius: const BorderRadius.all(
                               Radius.circular(50),
                             ),
-                            color: const Color.fromARGB(168, 191, 217, 248),
+                            color: const Color.fromARGB(121, 245, 210, 210),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.only(top: 8),
@@ -687,6 +695,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                   height: 55,
                   width: 50,
                   child: FloatingActionButton(
+                    backgroundColor: Config.colors.couleurPrimaireA,
                     onPressed: () {
                       if (listeDesPlacesChoisies.isNotEmpty) {
                         stopCountdown();
@@ -733,7 +742,10 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                       }
                     },
                     tooltip: 'Incrémenter',
-                    child: const Icon(Icons.receipt_outlined),
+                    child: const Icon(
+                      Icons.receipt_outlined,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
                 Positioned(
@@ -741,7 +753,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                   top: 10,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: const Color.fromARGB(255, 182, 214, 251),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     constraints: const BoxConstraints(
@@ -777,8 +789,10 @@ class Places extends StatefulWidget {
 }
 
 class _PlacesState extends State<Places> {
+  //Color couleurSelection = const Color.fromARGB(255, 182, 214, 251);
+  //Color couleurInitiale = const Color.fromARGB(226, 10, 41, 66);
   Color couleurSelection = const Color.fromARGB(255, 182, 214, 251);
-  Color couleurInitiale = const Color.fromARGB(226, 10, 41, 66);
+  Color couleurInitiale = const Color.fromARGB(223, 10, 156, 240);
   String etat = "cliquable";
   bool isLoading = false;
 
@@ -987,7 +1001,8 @@ void showAlertDialog(BuildContext context) {
 class PlacesReservees extends StatelessWidget {
   PlacesReservees({super.key, required this.numero});
   final int numero;
-  Color couleurSelection = Color.fromARGB(166, 249, 195, 115);
+  // Color couleurSelection = Color.fromARGB(166, 249, 195, 115);
+  Color couleurSelection = Colors.white;
 
   @override
   Widget build(BuildContext context) {
@@ -1009,8 +1024,7 @@ class PlacesReservees extends StatelessWidget {
               child: Center(
                 child: Text(
                   numero.toString(),
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -1068,8 +1082,6 @@ class PlacesChauffeur extends StatelessWidget {
     super.key,
   });
 
-  Color couleurInitiale = const Color.fromARGB(226, 10, 41, 66);
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1080,7 +1092,7 @@ class PlacesChauffeur extends StatelessWidget {
         children: [
           // CARTE PRINCIPALE
           Card(
-            color: Config.colors.vertB,
+            color: Color.fromARGB(166, 249, 195, 115),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -1089,7 +1101,7 @@ class PlacesChauffeur extends StatelessWidget {
               width: 35,
               child: Center(
                 child: Text(
-                  (""), // On convertit l'numero en chaîne de caractères
+                  ("CF"), // On convertit l'numero en chaîne de caractères
                   style: TextStyle(
                       color: Colors.white, fontWeight: FontWeight.bold),
                 ),
