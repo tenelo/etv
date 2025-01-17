@@ -55,13 +55,13 @@ class ChoixPlaces extends StatefulWidget {
 class _ChoixPlacesState extends State<ChoixPlaces> {
   int _seconds = 30;
   late Timer _timer;
-
   bool _isLoading = true;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
+
     _id = widget.id;
     _date = widget.idDate;
     _mois = widget.mois;
@@ -70,6 +70,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
     _heure = widget.heure;
     _depart = widget.depart;
     _destination = widget.destination;
+
     _loadData();
     startCountdown();
   }
@@ -121,7 +122,6 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      //backgroundColor: const Color.fromARGB(93, 12, 134, 195),
       appBar: AppBar(
         toolbarHeight: 40,
         iconTheme: const IconThemeData(
@@ -209,7 +209,10 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: CircularProgressIndicator(
+              color: Config.colors.couleurSecondaireA,
+            ))
           : _errorMessage != null
               ? Center(
                   child: Text(
@@ -789,8 +792,6 @@ class Places extends StatefulWidget {
 }
 
 class _PlacesState extends State<Places> {
-  //Color couleurSelection = const Color.fromARGB(255, 182, 214, 251);
-  //Color couleurInitiale = const Color.fromARGB(226, 10, 41, 66);
   Color couleurSelection = const Color.fromARGB(255, 182, 214, 251);
   Color couleurInitiale = const Color.fromARGB(223, 10, 156, 240);
   String etat = "cliquable";
@@ -863,7 +864,6 @@ class _PlacesState extends State<Places> {
                   _heure!,
                   widget.numero,
                 );
-
                 if (resultat == 'succès') {
                   counterBloc.add(EventIcrement());
                   listeDesPlacesChoisies.add(widget.numero);
@@ -905,7 +905,9 @@ class _PlacesState extends State<Places> {
             alignment: Alignment.center,
             children: [
               if (isLoading)
-                const CircularProgressIndicator()
+                CircularProgressIndicator(
+                  color: Config.colors.couleurSecondaireA,
+                )
               else
                 // CARTE PRINCIPALE
                 Card(

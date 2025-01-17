@@ -1,10 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:convex_bottom_bar/convex_bottom_bar.dart';
 import 'package:etv/authentification/connection.dart';
+import 'package:etv/bloc/bloc.dart';
+import 'package:etv/bloc/event.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/models/models.dart';
 import 'package:etv/screens/choixPlace.dart';
+import 'package:etv/screens/infos.dart';
+import 'package:etv/screens/mestickets.dart';
+import 'package:etv/screens/tableauDesTickets.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:text_scroll/text_scroll.dart';
 
@@ -16,7 +23,7 @@ DateTime? dateDemain = DateTime.utc(
 DateTime? dateApresDemain = DateTime.utc(
     dateActuelle!.year, dateActuelle!.month, dateActuelle!.day + 2);
 String? dateFormatee, idMois, idMoisAnnee, idAnnee;
-User? user;
+User? user = FirebaseAuth.instance.currentUser;
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -25,10 +32,12 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> {
+class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
   final TextEditingController _dateController = TextEditingController();
   final TextEditingController _nomController = TextEditingController();
   final TextEditingController _contactController = TextEditingController();
+
   DateTime? dateChoisie;
   String? heureSelectionne;
   TimeOfDay? heureChoisie;
@@ -62,12 +71,13 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 4, vsync: this);
     // Initialisez la liste des destinations en fonction de la liste des départs
     _mettreAJourDestinations();
   }
 
   Future<Map<String, dynamic>?> InformationsUtilisateur() async {
-    user = FirebaseAuth.instance.currentUser;
+    final user = FirebaseAuth.instance.currentUser;
 
     // Vérifier si l'utilisateur est null
     if (user == null) {
@@ -200,6 +210,12 @@ class _HomeState extends State<Home> {
     } catch (error) {
       return null;
     }
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   @override
@@ -350,663 +366,692 @@ class _HomeState extends State<Home> {
           ],
         ),
       ),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Container(
-              color: Config.colors.couleurPrimaireA,
-              width: MediaQuery.of(context).size.width,
-              height: MediaQuery.of(context).size.height * 0.25,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 25.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Text(
-                      "E T V",
-                      style: TextStyle(
-                          wordSpacing: 15,
-                          letterSpacing: 5,
-                          fontSize: 40,
-                          fontFamily: 'Playfair Display',
-                          color: Config.colors.couleurSecondaireA),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          SafeArea(
+            child: Stack(
+              children: [
+                Container(
+                  color: Config.colors.couleurPrimaireA,
+                  width: MediaQuery.of(context).size.width,
+                  height: MediaQuery.of(context).size.height * 0.25,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 25.0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Text(
+                          "E T V",
+                          style: TextStyle(
+                              wordSpacing: 15,
+                              letterSpacing: 5,
+                              fontSize: 40,
+                              fontFamily: 'Playfair Display',
+                              color: Config.colors.couleurSecondaireA),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Container(
-                height: MediaQuery.of(context).size.height * 0.75,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(30),
-                    topRight: Radius.circular(30),
                   ),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                      left: 14, top: 20.0, right: 14, bottom: 20),
-                  child: Form(
-                    key: _formKey,
-                    child: Center(
-                      child: SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.75,
-                        child: Card(
-                          child: Column(
-                            children: [
-                              SizedBox(height: 20),
-
-                              // TRAJET
-
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                    left: 8.0,
-                                    top: 4.0,
-                                    right: 8.0,
-                                    bottom: 2.0),
-                                child: SizedBox(
-                                  height: 78,
-                                  width: double.infinity,
-                                  child: Card(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                      side: BorderSide(
-                                        color: Config.colors.couleurSecondaireA,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceAround,
-                                      children: [
-                                        // FormField pour DropdownButton de départ
-                                        FormField<String>(
-                                          validator: (value) {
-                                            if (value == null ||
-                                                value.isEmpty) {
-                                              return 'Départ invalide';
-                                            }
-                                            return null;
-                                          },
-                                          builder:
-                                              (FormFieldState<String> state) {
-                                            return Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                DropdownButton<String>(
-                                                  hint: Text(
-                                                    ' Sélectionner Depart',
-                                                    style: TextStyle(
-                                                      fontSize: 14,
-                                                      color: Config.colors
-                                                          .couleurSecondaireA,
-                                                    ),
-                                                  ),
-                                                  iconSize: 26,
-                                                  value: departSelectionne,
-                                                  iconEnabledColor: Config
-                                                      .colors
-                                                      .couleurSecondaireA,
-                                                  onChanged: (String? _depart) {
-                                                    if (_depart !=
-                                                        destinationSelectionnee) {
-                                                      // Si le départ sélectionné est différent de la destination
-                                                      setState(() {
-                                                        departSelectionne =
-                                                            _depart;
-                                                        _mettreAJourDestinations();
-                                                        state.didChange(
-                                                            _depart); // Notifie le changement
-                                                      });
-                                                    } else {
-                                                      // Si le départ sélectionné est identique à la destination, affiche le pop-up et empêche la sélection
-                                                      _verifierDepart();
-                                                    }
-                                                  },
-                                                  items: listeDeparts.map<
-                                                          DropdownMenuItem<
-                                                              String>>(
-                                                      (String value) {
-                                                    return DropdownMenuItem<
-                                                        String>(
-                                                      value: value,
-                                                      child: Text(value),
-                                                    );
-                                                  }).toList(),
-                                                ),
-                                                if (state.hasError)
-                                                  Text(
-                                                    state.errorText ?? '',
-                                                    style: TextStyle(
-                                                        color: Colors.red),
-                                                  ),
-                                              ],
-                                            );
-                                          },
-                                        ),
-                                        Icon(
-                                          color:
-                                              Config.colors.couleurSecondaireA,
-                                          Icons.airport_shuttle_sharp,
-                                          size: 22,
-                                        ),
-                                        // FormField pour DropdownButton de destination
-                                        FormField<String>(
-                                          validator: (value) {
-                                            if (value == null ||
-                                                value.isEmpty) {
-                                              return 'Destination invalide';
-                                            }
-                                            return null;
-                                          },
-                                          builder:
-                                              (FormFieldState<String> state) {
-                                            return Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                DropdownButton<String>(
-                                                  hint: Text(
-                                                    'Destination',
-                                                    style: TextStyle(
-                                                      fontSize: 14,
-                                                      color: Config.colors
-                                                          .couleurSecondaireA,
-                                                    ),
-                                                  ),
-                                                  iconSize: 26,
-                                                  value:
-                                                      destinationSelectionnee,
-                                                  iconEnabledColor: Config
-                                                      .colors
-                                                      .couleurSecondaireA,
-                                                  onChanged: departSelectionne ==
-                                                          null
-                                                      ? null // Désactive le DropdownButton si aucun départ sélectionné
-                                                      : (String? _destination) {
-                                                          setState(() {
-                                                            destinationSelectionnee =
-                                                                _destination;
-                                                            state.didChange(
-                                                                _destination); // Notifie le changement
-                                                            _verifierDestination(); // Appelle la fonction pour vérifier la destination
-                                                          });
-                                                        },
-                                                  items: listeDestinations.map<
-                                                          DropdownMenuItem<
-                                                              String>>(
-                                                      (String value) {
-                                                    return DropdownMenuItem<
-                                                        String>(
-                                                      value: value,
-                                                      child: Text(value),
-                                                    );
-                                                  }).toList(),
-                                                  disabledHint: Text(
-                                                    'Destination',
-                                                    style: TextStyle(
-                                                        fontSize: 14,
-                                                        color: Colors
-                                                            .grey), // Grisé quand désactivé
-                                                  ),
-                                                ),
-                                                if (state.hasError)
-                                                  Text(
-                                                    state.errorText ?? '',
-                                                    style: TextStyle(
-                                                        color: Colors.red),
-                                                  ),
-                                              ],
-                                            );
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              // DATE
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                    left: 8.0,
-                                    top: 4.0,
-                                    right: 8.0,
-                                    bottom: 2.0),
-                                child: GestureDetector(
-                                  onTap: () async {
-                                    DateTime? selectedDate =
-                                        await _selectionDate(context);
-                                    if (selectedDate != null) {
-                                      setState(() {
-                                        _dateSelectionnee = selectedDate;
-                                      });
-                                    }
-                                  },
-                                  child: SizedBox(
-                                    height: 78,
-                                    width: double.infinity,
-                                    child: Card(
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(6),
-                                        side: BorderSide(
-                                          color:
-                                              Config.colors.couleurSecondaireA,
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 10.0),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Text(
-                                                  _dateSelectionnee == null
-                                                      ? 'Sélectionner la date '
-                                                      : DateFormat(
-                                                              'EEEE d MMMM y',
-                                                              'fr_FR')
-                                                          .format(
-                                                              _dateSelectionnee!),
-                                                  style: TextStyle(
-                                                    fontSize: 14,
-                                                    color:
-                                                        _dateSelectionnee ==
-                                                                null
-                                                            ? Config.colors
-                                                                .couleurSecondaireA
-                                                            : Colors.black,
-                                                  ),
-                                                ),
-                                                Icon(
-                                                  size: 26,
-                                                  Icons
-                                                      .arrow_drop_down_outlined,
-                                                  color: Config.colors
-                                                      .couleurSecondaireA,
-                                                ),
-                                              ],
-                                            ),
-                                            Icon(
-                                              Icons.calendar_month_outlined,
-                                              color: Config
-                                                  .colors.couleurSecondaireA,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              // HEURE
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                    left: 8.0,
-                                    top: 4.0,
-                                    right: 8.0,
-                                    bottom: 2.0),
-                                child: SizedBox(
-                                  height: 78,
-                                  width: double.infinity,
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      _showHeureDeDepart(context);
-                                    },
-                                    child: Card(
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(6),
-                                        side: BorderSide(
-                                          color:
-                                              Config.colors.couleurSecondaireA,
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(10.0),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Text(
-                                                  heureSelectionne ??
-                                                      'Heure de départ ',
-                                                  style: TextStyle(
-                                                    fontSize: 14,
-                                                    color: Config.colors
-                                                        .couleurSecondaireA,
-                                                  ),
-                                                ),
-                                                Icon(
-                                                  size: 26,
-                                                  Icons
-                                                      .arrow_drop_down_outlined,
-                                                  color: Config.colors
-                                                      .couleurSecondaireA,
-                                                ),
-                                              ],
-                                            ),
-                                            Icon(
-                                              Icons.access_time,
-                                              color: Config
-                                                  .colors.couleurSecondaireA,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              // BOUTON
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    height: MediaQuery.of(context).size.height * 0.70,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(30),
+                        topRight: Radius.circular(30),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                          left: 14, top: 20.0, right: 14, bottom: 20),
+                      child: Form(
+                        key: _formKey,
+                        child: Center(
+                          child: SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.75,
+                            child: Card(
+                              child: Column(
                                 children: [
+                                  SizedBox(height: 20),
+                                  // TRAJET
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 12),
-                                    child: ElevatedButton(
-                                      onPressed: _isLoading
-                                          ? null // Désactive le bouton pendant le chargement
-                                          : () async {
-                                              // Vérification de la validité du formulaire
-                                              if (_formKey.currentState!
-                                                  .validate()) {
-                                                setState(() {
-                                                  _isLoading = true;
-                                                });
-
-                                                try {
-                                                  // Vérifie si l'utilisateur est connecté
-                                                  final _user = FirebaseAuth
-                                                      .instance.currentUser;
-                                                  if (_user != null) {
-                                                    setState(() {
-                                                      user = _user;
-                                                    });
-
-                                                    // Récupère les informations utilisateur
-                                                    Map<String, dynamic>? data =
-                                                        await InformationsUtilisateur();
-                                                    if (data == null) {
-                                                      return; // Arrêter ici si les données utilisateur ne sont pas valides
-                                                    }
-
-                                                    setState(() {
-                                                      userData = data;
-                                                      _nomController.text =
-                                                          "${userData!['nom']} ${userData!['prenoms']}";
-                                                      _contactController.text =
-                                                          userData![
-                                                              'telephone'];
-                                                    });
-
-                                                    // Récupérer et affecter les prix des billets
-                                                    await recuperationAffectationPrix();
-
-                                                    String cle =
-                                                        "$departSelectionne $destinationSelectionnee";
-
-                                                    // Vérifie le prix pour la clé sélectionnée
-                                                    if (prixDesBillets
-                                                        .containsKey(cle)) {
-                                                      prix =
-                                                          prixDesBillets[cle];
-
-                                                      // Affiche la confirmation
-                                                      _afficherConfirmation();
-                                                    } else {
-                                                      // Affiche une erreur si le prix n'est pas trouvé
-                                                      throw Exception(
-                                                          'Reprenez le processus');
-                                                    }
-                                                  } else {
-                                                    // Redirige vers la page de connexion si non connecté
-                                                    Navigator.push(
-                                                      context,
-                                                      MaterialPageRoute(
-                                                          builder: (context) =>
-                                                              const Login()),
-                                                    );
-                                                  }
-                                                } catch (e) {
-                                                  // Gère les erreurs
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
-                                                    SnackBar(
-                                                      content: Text(
-                                                          'L\'axe sélectionné n\'est pas configuré'),
-                                                    ),
-                                                  );
-                                                } finally {
-                                                  // Désactive l'indicateur de chargement
-                                                  setState(() {
-                                                    _isLoading = false;
-                                                  });
-                                                }
-                                              }
-                                            },
-                                      style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.only(
+                                        left: 8.0,
+                                        top: 4.0,
+                                        right: 8.0,
+                                        bottom: 2.0),
+                                    child: SizedBox(
+                                      height: 78,
+                                      width: double.infinity,
+                                      child: Card(
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
                                               BorderRadius.circular(6),
                                           side: BorderSide(
+                                            color: Config
+                                                .colors.couleurSecondaireA,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceAround,
+                                          children: [
+                                            // FormField pour DropdownButton de départ
+                                            FormField<String>(
+                                              validator: (value) {
+                                                if (value == null ||
+                                                    value.isEmpty) {
+                                                  return 'Départ invalide';
+                                                }
+                                                return null;
+                                              },
+                                              builder: (FormFieldState<String>
+                                                  state) {
+                                                return Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    DropdownButton<String>(
+                                                      hint: Text(
+                                                        ' Sélectionner Depart',
+                                                        style: TextStyle(
+                                                          fontSize: 14,
+                                                          color: Config.colors
+                                                              .couleurSecondaireA,
+                                                        ),
+                                                      ),
+                                                      iconSize: 26,
+                                                      value: departSelectionne,
+                                                      iconEnabledColor: Config
+                                                          .colors
+                                                          .couleurSecondaireA,
+                                                      onChanged:
+                                                          (String? _depart) {
+                                                        if (_depart !=
+                                                            destinationSelectionnee) {
+                                                          // Si le départ sélectionné est différent de la destination
+                                                          setState(() {
+                                                            departSelectionne =
+                                                                _depart;
+                                                            _mettreAJourDestinations();
+                                                            state.didChange(
+                                                                _depart); // Notifie le changement
+                                                          });
+                                                        } else {
+                                                          // Si le départ sélectionné est identique à la destination, affiche le pop-up et empêche la sélection
+                                                          _verifierDepart();
+                                                        }
+                                                      },
+                                                      items: listeDeparts.map<
+                                                              DropdownMenuItem<
+                                                                  String>>(
+                                                          (String value) {
+                                                        return DropdownMenuItem<
+                                                            String>(
+                                                          value: value,
+                                                          child: Text(value),
+                                                        );
+                                                      }).toList(),
+                                                    ),
+                                                    if (state.hasError)
+                                                      Text(
+                                                        state.errorText ?? '',
+                                                        style: TextStyle(
+                                                            color: Colors.red),
+                                                      ),
+                                                  ],
+                                                );
+                                              },
+                                            ),
+                                            Icon(
                                               color: Config
-                                                  .colors.couleurSecondaireA),
+                                                  .colors.couleurSecondaireA,
+                                              Icons.airport_shuttle_sharp,
+                                              size: 22,
+                                            ),
+                                            // FormField pour DropdownButton de destination
+                                            FormField<String>(
+                                              validator: (value) {
+                                                if (value == null ||
+                                                    value.isEmpty) {
+                                                  return 'Destination invalide';
+                                                }
+                                                return null;
+                                              },
+                                              builder: (FormFieldState<String>
+                                                  state) {
+                                                return Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    DropdownButton<String>(
+                                                      hint: Text(
+                                                        'Destination',
+                                                        style: TextStyle(
+                                                          fontSize: 14,
+                                                          color: Config.colors
+                                                              .couleurSecondaireA,
+                                                        ),
+                                                      ),
+                                                      iconSize: 26,
+                                                      value:
+                                                          destinationSelectionnee,
+                                                      iconEnabledColor: Config
+                                                          .colors
+                                                          .couleurSecondaireA,
+                                                      onChanged: departSelectionne ==
+                                                              null
+                                                          ? null // Désactive le DropdownButton si aucun départ sélectionné
+                                                          : (String?
+                                                              _destination) {
+                                                              setState(() {
+                                                                destinationSelectionnee =
+                                                                    _destination;
+                                                                state.didChange(
+                                                                    _destination); // Notifie le changement
+                                                                _verifierDestination(); // Appelle la fonction pour vérifier la destination
+                                                              });
+                                                            },
+                                                      items: listeDestinations
+                                                          .map<
+                                                              DropdownMenuItem<
+                                                                  String>>((String
+                                                              value) {
+                                                        return DropdownMenuItem<
+                                                            String>(
+                                                          value: value,
+                                                          child: Text(value),
+                                                        );
+                                                      }).toList(),
+                                                      disabledHint: Text(
+                                                        'Destination',
+                                                        style: TextStyle(
+                                                            fontSize: 14,
+                                                            color: Colors
+                                                                .grey), // Grisé quand désactivé
+                                                      ),
+                                                    ),
+                                                    if (state.hasError)
+                                                      Text(
+                                                        state.errorText ?? '',
+                                                        style: TextStyle(
+                                                            color: Colors.red),
+                                                      ),
+                                                  ],
+                                                );
+                                              },
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      child: _isLoading
-                                          ? SizedBox(
-                                              child: CircularProgressIndicator(
-                                                color: Config
-                                                    .colors.couleurSecondaireA,
-                                                strokeWidth: 3,
-                                              ),
-                                            )
-                                          : Text(
-                                              "Choisir une place",
-                                              style: TextStyle(
-                                                color: Config
-                                                    .colors.couleurPrimaireA,
-                                                fontFamily: 'Lora',
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
                                     ),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(Icons.refresh_sharp),
-                                    iconSize: 30,
-                                    color: Config.colors.couleurSecondaireA,
-                                    onPressed: () {
-                                      // Rafraîchir la page en recréant l'état actuel
-                                      Navigator.pushReplacement(
-                                        context,
-                                        MaterialPageRoute(
-                                            builder: (context) => Home()),
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
 
-                              // ZONE D'AFFICHAGE
-                              Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                        color:
-                                            Config.colors.couleurSecondaireA),
+                                  // DATE
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                        left: 8.0,
+                                        top: 4.0,
+                                        right: 8.0,
+                                        bottom: 2.0),
+                                    child: GestureDetector(
+                                      onTap: () async {
+                                        DateTime? selectedDate =
+                                            await _selectionDate(context);
+                                        if (selectedDate != null) {
+                                          setState(() {
+                                            _dateSelectionnee = selectedDate;
+                                          });
+                                        }
+                                      },
+                                      child: SizedBox(
+                                        height: 78,
+                                        width: double.infinity,
+                                        child: Card(
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                            side: BorderSide(
+                                              color: Config
+                                                  .colors.couleurSecondaireA,
+                                            ),
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10.0),
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Text(
+                                                      _dateSelectionnee == null
+                                                          ? 'Sélectionner la date '
+                                                          : DateFormat(
+                                                                  'EEEE d MMMM y',
+                                                                  'fr_FR')
+                                                              .format(
+                                                                  _dateSelectionnee!),
+                                                      style: TextStyle(
+                                                        fontSize: 14,
+                                                        color: _dateSelectionnee ==
+                                                                null
+                                                            ? Config.colors
+                                                                .couleurSecondaireA
+                                                            : Colors.black,
+                                                      ),
+                                                    ),
+                                                    Icon(
+                                                      size: 26,
+                                                      Icons
+                                                          .arrow_drop_down_outlined,
+                                                      color: Config.colors
+                                                          .couleurSecondaireA,
+                                                    ),
+                                                  ],
+                                                ),
+                                                Icon(
+                                                  Icons.calendar_month_outlined,
+                                                  color: Config.colors
+                                                      .couleurSecondaireA,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                  child: Column(
+                                  // HEURE
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                        left: 8.0,
+                                        top: 4.0,
+                                        right: 8.0,
+                                        bottom: 2.0),
+                                    child: SizedBox(
+                                      height: 78,
+                                      width: double.infinity,
+                                      child: GestureDetector(
+                                        onTap: () {
+                                          _showHeureDeDepart(context);
+                                        },
+                                        child: Card(
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                            side: BorderSide(
+                                              color: Config
+                                                  .colors.couleurSecondaireA,
+                                            ),
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(10.0),
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Text(
+                                                      heureSelectionne ??
+                                                          'Heure de départ ',
+                                                      style: TextStyle(
+                                                        fontSize: 14,
+                                                        color: Config.colors
+                                                            .couleurSecondaireA,
+                                                      ),
+                                                    ),
+                                                    Icon(
+                                                      size: 26,
+                                                      Icons
+                                                          .arrow_drop_down_outlined,
+                                                      color: Config.colors
+                                                          .couleurSecondaireA,
+                                                    ),
+                                                  ],
+                                                ),
+                                                Icon(
+                                                  Icons.access_time,
+                                                  color: Config.colors
+                                                      .couleurSecondaireA,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  // BOUTON
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Padding(
-                                        padding: const EdgeInsets.all(8.0),
-                                        child: Row(
-                                          children: [
-                                            Text(
-                                              "Départ : ",
-                                              style: TextStyle(
-                                                  fontFamily: 'Lora',
-                                                  color: const Color.fromARGB(
-                                                      213, 158, 158, 158),
-                                                  fontWeight: FontWeight.bold),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
+                                        child: ElevatedButton(
+                                          onPressed: _isLoading
+                                              ? null // Désactive le bouton pendant le chargement
+                                              : () async {
+                                                  // Vérification de la validité du formulaire
+                                                  if (_formKey.currentState!
+                                                      .validate()) {
+                                                    setState(() {
+                                                      _isLoading = true;
+                                                    });
+
+                                                    try {
+                                                      // Vérifie si l'utilisateur est connecté
+                                                      final _user =
+                                                          await FirebaseAuth
+                                                              .instance
+                                                              .currentUser;
+                                                      if (_user != null) {
+                                                        setState(() {
+                                                          user = _user;
+                                                        });
+
+                                                        // Récupère les informations utilisateur
+                                                        Map<String, dynamic>?
+                                                            data =
+                                                            await InformationsUtilisateur();
+                                                        if (data == null) {
+                                                          return; // Arrêter ici si les données utilisateur ne sont pas valides
+                                                        }
+
+                                                        setState(() {
+                                                          userData = data;
+                                                          _nomController.text =
+                                                              "${userData!['nom']} ${userData!['prenoms']}";
+                                                          _contactController
+                                                                  .text =
+                                                              userData![
+                                                                  'telephone'];
+                                                        });
+
+                                                        // Récupérer et affecter les prix des billets
+                                                        await recuperationAffectationPrix();
+
+                                                        String cle =
+                                                            "$departSelectionne $destinationSelectionnee";
+
+                                                        // Vérifie le prix pour la clé sélectionnée
+                                                        if (prixDesBillets
+                                                            .containsKey(cle)) {
+                                                          prix = prixDesBillets[
+                                                              cle];
+
+                                                          // Affiche la confirmation
+                                                          _afficherConfirmation();
+                                                        } else {
+                                                          // Affiche une erreur si le prix n'est pas trouvé
+                                                          throw Exception(
+                                                              'Reprenez le processus');
+                                                        }
+                                                      } else {
+                                                        // Redirige vers la page de connexion si non connecté
+                                                        Navigator.push(
+                                                          context,
+                                                          MaterialPageRoute(
+                                                              builder: (context) =>
+                                                                  const Login()),
+                                                        );
+                                                      }
+                                                    } catch (e) {
+                                                      // Gère les erreurs
+                                                      ScaffoldMessenger.of(
+                                                              context)
+                                                          .showSnackBar(
+                                                        SnackBar(
+                                                          content: Text(
+                                                              'L\'axe sélectionné n\'est pas configuré'),
+                                                        ),
+                                                      );
+                                                    } finally {
+                                                      // Désactive l'indicateur de chargement
+                                                      setState(() {
+                                                        _isLoading = false;
+                                                      });
+                                                    }
+                                                  }
+                                                },
+                                          style: ElevatedButton.styleFrom(
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              side: BorderSide(
+                                                  color: Config.colors
+                                                      .couleurSecondaireA),
                                             ),
-                                            Text(
-                                              '${departSelectionne?.isEmpty ?? true ? '' : departSelectionne}',
-                                              style: TextStyle(
-                                                fontFamily: 'Lora',
-                                              ),
-                                            ),
-                                          ],
+                                          ),
+                                          child: _isLoading
+                                              ? SizedBox(
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    color: Config.colors
+                                                        .couleurSecondaireA,
+                                                    strokeWidth: 3,
+                                                  ),
+                                                )
+                                              : Text(
+                                                  "Choisir une place",
+                                                  style: TextStyle(
+                                                    color: Config.colors
+                                                        .couleurPrimaireA,
+                                                    fontFamily: 'Lora',
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
                                         ),
                                       ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(8.0),
-                                        child: Row(
-                                          children: [
-                                            Text(
-                                              "Destination : ",
-                                              style: TextStyle(
-                                                  fontFamily: 'Lora',
-                                                  color: const Color.fromARGB(
-                                                      213, 158, 158, 158),
-                                                  fontWeight: FontWeight.bold),
-                                            ),
-                                            Text(
-                                              '${destinationSelectionnee?.isEmpty ?? true ? '' : destinationSelectionnee}',
-                                              style: TextStyle(
-                                                fontFamily: 'Lora',
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(8.0),
-                                        child: Row(
-                                          children: [
-                                            Text(
-                                              "Date de départ : ",
-                                              style: TextStyle(
-                                                  fontFamily: 'Lora',
-                                                  color: const Color.fromARGB(
-                                                      213, 158, 158, 158),
-                                                  fontWeight: FontWeight.bold),
-                                            ),
-                                            Text(
-                                              '${_dateSelectionnee == null ? '' : DateFormat('EEEE d MMMM y', 'fr_FR').format(_dateSelectionnee!)}',
-                                              style: TextStyle(
-                                                fontFamily: 'Lora',
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(8),
-                                        child: Row(
-                                          children: [
-                                            Text(
-                                              "Heure de départ : ",
-                                              style: TextStyle(
-                                                  fontFamily: 'Lora',
-                                                  color: const Color.fromARGB(
-                                                      213, 158, 158, 158),
-                                                  fontWeight: FontWeight.bold),
-                                            ),
-                                            Text(
-                                              '${heureSelectionne?.isEmpty ?? true ? '' : heureSelectionne}',
-                                              style: TextStyle(
-                                                fontFamily: 'Lora',
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                      IconButton(
+                                        icon: const Icon(Icons.refresh_sharp),
+                                        iconSize: 30,
+                                        color: Config.colors.couleurSecondaireA,
+                                        onPressed: () {
+                                          // Rafraîchir la page en recréant l'état actuel
+                                          Navigator.pushReplacement(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (context) => Home()),
+                                          );
+                                        },
                                       ),
                                     ],
                                   ),
-                                ),
-                              ),
 
-                              Spacer(
-                                flex: 1,
+                                  // ZONE D'AFFICHAGE
+                                  Padding(
+                                    padding: const EdgeInsets.all(8.0),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                            color: Config
+                                                .colors.couleurSecondaireA),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.all(8.0),
+                                            child: Row(
+                                              children: [
+                                                Text(
+                                                  "Départ : ",
+                                                  style: TextStyle(
+                                                      fontFamily: 'Lora',
+                                                      color:
+                                                          const Color.fromARGB(
+                                                              213,
+                                                              158,
+                                                              158,
+                                                              158),
+                                                      fontWeight:
+                                                          FontWeight.bold),
+                                                ),
+                                                Text(
+                                                  '${departSelectionne?.isEmpty ?? true ? '' : departSelectionne}',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Lora',
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.all(8.0),
+                                            child: Row(
+                                              children: [
+                                                Text(
+                                                  "Destination : ",
+                                                  style: TextStyle(
+                                                      fontFamily: 'Lora',
+                                                      color:
+                                                          const Color.fromARGB(
+                                                              213,
+                                                              158,
+                                                              158,
+                                                              158),
+                                                      fontWeight:
+                                                          FontWeight.bold),
+                                                ),
+                                                Text(
+                                                  '${destinationSelectionnee?.isEmpty ?? true ? '' : destinationSelectionnee}',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Lora',
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.all(8.0),
+                                            child: Row(
+                                              children: [
+                                                Text(
+                                                  "Date de départ : ",
+                                                  style: TextStyle(
+                                                      fontFamily: 'Lora',
+                                                      color:
+                                                          const Color.fromARGB(
+                                                              213,
+                                                              158,
+                                                              158,
+                                                              158),
+                                                      fontWeight:
+                                                          FontWeight.bold),
+                                                ),
+                                                Text(
+                                                  '${_dateSelectionnee == null ? '' : DateFormat('EEEE d MMMM y', 'fr_FR').format(_dateSelectionnee!)}',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Lora',
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.all(8),
+                                            child: Row(
+                                              children: [
+                                                Text(
+                                                  "Heure de départ : ",
+                                                  style: TextStyle(
+                                                      fontFamily: 'Lora',
+                                                      color:
+                                                          const Color.fromARGB(
+                                                              213,
+                                                              158,
+                                                              158,
+                                                              158),
+                                                      fontWeight:
+                                                          FontWeight.bold),
+                                                ),
+                                                Text(
+                                                  '${heureSelectionne?.isEmpty ?? true ? '' : heureSelectionne}',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Lora',
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+
+                                  Spacer(
+                                    flex: 1,
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+          user != null
+              ? MesTickets(
+                  idUtilisateur: user!.uid,
+                )
+              : const Login(),
+          user != null
+              ? TableauDeTickets(
+                  idUtilisateur: user!.uid,
+                )
+              : const Login(),
+          Informations(),
+        ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {},
+      bottomNavigationBar: ConvexAppBar(
+        color: Config.colors.couleurSecondaireA,
         backgroundColor: Config.colors.couleurPrimaireA,
-        label: Row(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: GestureDetector(
-                onTap: () {},
-                child: Icon(
-                    color: Config.colors.couleurSecondaireA,
-                    Icons.home_outlined),
-              ),
-            ),
-            const SizedBox(
-              height: 20,
-              child: VerticalDivider(
-                color: Colors.white60,
-                thickness: 2,
-                width: 10,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: GestureDetector(
-                onTap: () {},
-                child: Icon(
-                    color: Config.colors.couleurSecondaireA,
-                    Icons.receipt_outlined),
-              ),
-            ),
-            const SizedBox(
-              height: 20,
-              child: VerticalDivider(
-                color: Colors.white60,
-                thickness: 2,
-                width: 10,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: GestureDetector(
-                onTap: () {},
-                child: Icon(
-                    color: Config.colors.couleurSecondaireA,
-                    Icons.info_outline),
-              ),
-            ),
-          ],
-        ),
+        style: TabStyle.reactCircle,
+        controller: _tabController,
+        items: const [
+          TabItem(icon: Icons.home_outlined, title: 'Accueil'),
+          TabItem(icon: Icons.receipt_outlined, title: 'Tickets'),
+          TabItem(icon: Icons.list, title: 'Mes Tickets'),
+          TabItem(icon: Icons.info_outlined, title: 'Infos'),
+        ],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+
+      /*  BottomAppBar(
+        //notchMargin: 8.0,
+        color: Config.colors.couleurPrimaireA,
+        child: Center(
+          child: TabBar(
+            tabAlignment: TabAlignment.center,
+            labelStyle: TextStyle(fontSize: 12),
+            controller: _tabController,
+            labelColor: Config.colors.couleurSecondaireA,
+            unselectedLabelColor: Colors.white,
+            indicatorColor: Config.colors.couleurSecondaireA,
+            tabs: const [
+              Tab(icon: Icon(Icons.home_outlined), text: 'Accueil'),
+              Tab(icon: Icon(Icons.receipt_outlined), text: 'Mes Tickets'),
+              Tab(icon: Icon(Icons.list), text: 'Tous mes Tickets'),
+              Tab(icon: Icon(Icons.info_outlined), text: 'Infos'),
+            ],
+          ),
+        ),
+      ),*/
     );
   }
 
@@ -1054,156 +1099,170 @@ class _HomeState extends State<Home> {
             style: TextStyle(
               color: Config.colors.couleurPrimaireA,
               fontWeight: FontWeight.bold,
-              fontSize: 20,
+              fontSize: 18,
             ),
           ),
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Départ
-              Row(
-                children: [
-                  Text(
-                    "Départ : ",
-                    style: TextStyle(
-                        fontFamily: 'Lora',
-                        color: const Color.fromARGB(213, 158, 158, 158),
-                        fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    "${departSelectionne ?? 'Non spécifié'}",
-                    style: TextStyle(
-                      fontFamily: 'Lora',
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Départ
+                Row(
+                  children: [
+                    Text(
+                      "Départ : ",
+                      style: TextStyle(
+                          fontFamily: 'Lora',
+                          color: const Color.fromARGB(213, 158, 158, 158),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold),
                     ),
-                  )
-                ],
-              ),
-              SizedBox(height: 8),
-              // Destination
-              Row(
-                children: [
-                  Text(
-                    "Destination : ",
-                    style: TextStyle(
+                    Text(
+                      "${departSelectionne ?? 'Non spécifié'}",
+                      style: TextStyle(
                         fontFamily: 'Lora',
-                        color: const Color.fromARGB(213, 158, 158, 158),
-                        fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    "${destinationSelectionnee ?? 'Non spécifiée'}",
-                    style: TextStyle(
-                      fontFamily: 'Lora',
+                      ),
+                    )
+                  ],
+                ),
+                SizedBox(height: 8),
+                // Destination
+                Row(
+                  children: [
+                    Text(
+                      "Destination : ",
+                      style: TextStyle(
+                          fontFamily: 'Lora',
+                          color: const Color.fromARGB(213, 158, 158, 158),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold),
                     ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 8),
-              // Tarif
-              Row(
-                children: [
-                  Text(
-                    "Tarif : ",
-                    style: TextStyle(
+                    Text(
+                      "${destinationSelectionnee ?? 'Non spécifiée'}",
+                      style: TextStyle(
                         fontFamily: 'Lora',
-                        color: const Color.fromARGB(213, 158, 158, 158),
-                        fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    "$prix f",
-                    style: TextStyle(
-                      fontFamily: 'Lora',
+                      ),
                     ),
-                  )
-                ],
-              ),
-              SizedBox(height: 8),
-              // Date de départ
-              Row(
-                children: [
-                  Text(
-                    "Date de départ : ",
-                    style: TextStyle(
+                  ],
+                ),
+                SizedBox(height: 8),
+                // Tarif
+                Row(
+                  children: [
+                    Text(
+                      "Tarif : ",
+                      style: TextStyle(
+                          fontFamily: 'Lora',
+                          color: const Color.fromARGB(213, 158, 158, 158),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      "$prix f",
+                      style: TextStyle(
                         fontFamily: 'Lora',
-                        color: const Color.fromARGB(213, 158, 158, 158),
-                        fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    "${_dateController.text}",
-                    style: TextStyle(
-                      fontFamily: 'Lora',
+                      ),
+                    )
+                  ],
+                ),
+                SizedBox(height: 8),
+                // Date de départ
+                Row(
+                  children: [
+                    Text(
+                      "Date de départ : ",
+                      style: TextStyle(
+                          fontFamily: 'Lora',
+                          color: const Color.fromARGB(213, 158, 158, 158),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold),
                     ),
-                  )
-                ],
-              ),
-              SizedBox(height: 8),
-              // Heure de départ
-              Row(
-                children: [
-                  Text(
-                    "Heure de départ : ",
-                    style: TextStyle(
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Text(
+                          "${_dateController.text}",
+                          style: TextStyle(
+                            fontFamily: 'Lora',
+                          ),
+                        ),
+                      ),
+                    )
+                  ],
+                ),
+                SizedBox(height: 8),
+                // Heure de départ
+                Row(
+                  children: [
+                    Text(
+                      "Heure de départ : ",
+                      style: TextStyle(
+                          fontFamily: 'Lora',
+                          color: const Color.fromARGB(213, 158, 158, 158),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      "$heureSelectionne",
+                      style: TextStyle(
                         fontFamily: 'Lora',
-                        color: const Color.fromARGB(213, 158, 158, 158),
-                        fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    "$heureSelectionne",
-                    style: TextStyle(
-                      fontFamily: 'Lora',
-                    ),
-                  )
-                ],
-              ),
+                      ),
+                    )
+                  ],
+                ),
 
-              // Passager
-              Row(
-                children: [
-                  Text(
-                    "Passager : ",
-                    style: TextStyle(
-                        fontFamily: 'Lora',
-                        color: const Color.fromARGB(213, 158, 158, 158),
-                        fontWeight: FontWeight.bold),
-                  ),
-                  Expanded(
-                    child: _construireTextField(
-                      controller: _nomController,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Veuillez entrer votre nom';
-                        }
-                        return null;
-                      },
+                // Passager
+                Row(
+                  children: [
+                    Text(
+                      "Passager : ",
+                      style: TextStyle(
+                          fontFamily: 'Lora',
+                          color: const Color.fromARGB(213, 158, 158, 158),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold),
                     ),
-                  ),
-                ],
-              ),
-              // Téléphone
-              Row(
-                children: [
-                  Text(
-                    "Téléphone : ",
-                    style: TextStyle(
-                        fontFamily: 'Lora',
-                        color: const Color.fromARGB(213, 158, 158, 158),
-                        fontWeight: FontWeight.bold),
-                  ),
-                  Expanded(
-                    child: _construireTextField(
-                      controller: _contactController,
-                      keyboardType: TextInputType.phone,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Veuillez entrer votre nom';
-                        }
-                        return null;
-                      },
+                    Expanded(
+                      child: _construireTextField(
+                        controller: _nomController,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Veuillez entrer votre nom';
+                          }
+                          return null;
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+                // Téléphone
+                Row(
+                  children: [
+                    Text(
+                      "Téléphone : ",
+                      style: TextStyle(
+                          fontFamily: 'Lora',
+                          color: const Color.fromARGB(213, 158, 158, 158),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold),
+                    ),
+                    Expanded(
+                      child: _construireTextField(
+                        controller: _contactController,
+                        keyboardType: TextInputType.phone,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Veuillez entrer votre nom';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           actions: [
             Row(
@@ -1224,6 +1283,10 @@ class _HomeState extends State<Home> {
                     setState(() {
                       _isLoading = true;
                     });
+
+                    // Réinitialiser les tickets à 0
+                    context.read<BlocCompteur>().add(EventInitialise());
+
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(

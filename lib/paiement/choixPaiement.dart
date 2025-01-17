@@ -532,8 +532,10 @@ class _ChoixPaiementState extends State<ChoixPaiement> {
                         ),
                       ),
                       if (_isLoading)
-                        const Center(
-                          child: CircularProgressIndicator(),
+                        Center(
+                          child: CircularProgressIndicator(
+                            color: Config.colors.couleurSecondaireA,
+                          ),
                         ),
                     ],
                   ),

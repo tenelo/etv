@@ -71,7 +71,7 @@ class _TicketsState extends State<Tickets> {
         return true;
       },
       child: Scaffold(
-        backgroundColor: Config.colors.bleuFonce,
+        // backgroundColor: Config.colors.bleuFonce,
         appBar: AppBar(
           toolbarHeight: 40,
           centerTitle: true,
@@ -82,7 +82,7 @@ class _TicketsState extends State<Tickets> {
           iconTheme: const IconThemeData(
             color: Colors.white,
           ),
-          backgroundColor: Config.colors.bleuFonce,
+          backgroundColor: Config.colors.couleurPrimaireA,
         ),
         body: SafeArea(
           child: Padding(
@@ -97,8 +97,8 @@ class _TicketsState extends State<Tickets> {
                   padding: const EdgeInsets.only(bottom: 8.0),
                   child: TicketMaterial(
                     height: 100,
-                    colorBackground: const Color.fromARGB(210, 48, 196, 222),
-                    colorShadow: Colors.white,
+                    colorBackground: const Color.fromARGB(255, 202, 147, 7),
+                    colorShadow: Config.colors.couleurPrimaireA,
                     shadowSize: 2,
                     radiusBorder: 8,
                     leftChild: _buildLeft(
@@ -207,7 +207,7 @@ class _TicketsState extends State<Tickets> {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Config.colors.jauneBlanc,
+              backgroundColor: Config.colors.couleurPrimaireA,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(30.0),
               ),
@@ -218,7 +218,8 @@ class _TicketsState extends State<Tickets> {
                   )
                 : const Text(
                     "Passer au paiement",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.white),
                   ),
           ),
         ),
@@ -231,70 +232,82 @@ class _TicketsState extends State<Tickets> {
       String heure, int? numeroDePlace) {
     return Padding(
       padding: const EdgeInsets.only(
-        left: 8,
+        left: 2,
         top: 8,
         right: 2,
         bottom: 2,
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                "Départ du : ",
-                style: TextStyle(
-                    decorationColor: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    color: Color.fromARGB(255, 100, 99, 99)),
-              ),
-              Text(
-                date,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Départ du : ",
+                      style: TextStyle(
+                        decorationColor: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        color: Color.fromARGB(255, 224, 221, 221),
+                      ),
+                    ),
+                    Text(
+                      date,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                "Heure de départ : ",
-                style: TextStyle(
-                    decorationColor: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    color: Color.fromARGB(255, 100, 99, 99)),
-              ),
-              Text(
-                heure,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Heure de départ : ",
+                      style: TextStyle(
+                        decorationColor: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        color: Color.fromARGB(255, 224, 221, 221),
+                      ),
+                    ),
+                    Text(
+                      heure,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    )
+                  ],
                 ),
-              )
-            ],
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                "Siège : ",
-                style: TextStyle(
-                    fontSize: 16,
-                    decorationColor: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    color: Color.fromARGB(255, 100, 99, 99)),
-              ),
-              Text(
-                "N° $numeroDePlace",
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Siège : ",
+                      style: TextStyle(
+                        fontSize: 16,
+                        decorationColor: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        color: Color.fromARGB(255, 224, 221, 221),
+                      ),
+                    ),
+                    Text(
+                      "N° $numeroDePlace",
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    )
+                  ],
                 ),
-              )
-            ],
-          ),
+              ],
+            ),
+          )
         ],
       ),
     );
@@ -303,10 +316,11 @@ class _TicketsState extends State<Tickets> {
   Widget _buildRight() {
     return Center(
       child: Text(
-        "MVST",
+        "ETV",
         style: TextStyle(
-          decorationColor: Colors.white,
-          color: Config.colors.vertB,
+          letterSpacing: 6,
+          decorationColor: Config.colors.couleurPrimaireA,
+          color: Config.colors.couleurPrimaireA,
           fontFamily: 'Lobster',
           shadows: const [
             Shadow(

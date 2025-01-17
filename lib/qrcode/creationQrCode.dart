@@ -69,7 +69,7 @@ class CreationQrCode {
 
   static Future<ui.Image> _loadOverlayImage() async {
     final Completer<ui.Image> completer = Completer<ui.Image>();
-    final ByteData byteData = await rootBundle.load('assets/images/Qr_rd3.png');
+    final ByteData byteData = await rootBundle.load('assets/images/Qr_etv.png');
     ui.decodeImageFromList(byteData.buffer.asUint8List(), completer.complete);
     return completer.future;
   }

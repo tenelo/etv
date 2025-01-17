@@ -11,6 +11,8 @@ import 'package:ticket_material/ticket_material.dart';
 int? tailleEcran;
 
 Color? couleurTicket;
+Color? couleurEcriture;
+Color? couleurDetails;
 DateTime? dateActuelle = DateTime.now();
 DateTime? dateDemain = DateTime.utc(
     dateActuelle!.year, dateActuelle!.month, dateActuelle!.day + 1);
@@ -97,14 +99,17 @@ class _MesTicketsState extends State<MesTickets> {
                   child: Text(
                     'Problème de connexion',
                     style: TextStyle(
-                        color: Config.colors.bleuFonce2,
+                        color: Config.colors.couleurPrimaireA,
                         fontWeight: FontWeight.bold),
                   ),
                 );
               }
 
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return Center(child: CircularProgressIndicator());
+                return Center(
+                    child: CircularProgressIndicator(
+                  color: Config.colors.couleurSecondaireA,
+                ));
               }
 
               if (snapshot.data == null || snapshot.data!.isEmpty) {
@@ -112,7 +117,7 @@ class _MesTicketsState extends State<MesTickets> {
                     child: Text(
                   "Vous n'avez aucun ticket",
                   style: TextStyle(
-                      color: Config.colors.bleuFonce2,
+                      color: Config.colors.couleurPrimaireA,
                       fontWeight: FontWeight.bold),
                 ));
               }
@@ -127,9 +132,13 @@ class _MesTicketsState extends State<MesTickets> {
                   if (verifDate == dateDAujourdhui ||
                       verifDate == dateDeDemain ||
                       verifDate == dateDapresDemain) {
-                    couleurTicket = const Color.fromARGB(210, 48, 196, 222);
+                    couleurTicket = const Color.fromARGB(217, 243, 218, 118);
+                    couleurEcriture = Colors.black;
+                    couleurDetails = Color.fromARGB(255, 253, 68, 68);
                   } else {
-                    couleurTicket = const Color.fromARGB(132, 5, 82, 121);
+                    couleurTicket = const Color.fromARGB(255, 202, 147, 7);
+                    couleurEcriture = const Color.fromARGB(255, 224, 221, 221);
+                    couleurDetails = Colors.white;
                   }
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4.0),
@@ -231,65 +240,80 @@ class _MesTicketsState extends State<MesTickets> {
       },
       child: Padding(
         padding: const EdgeInsets.only(
-          left: 8,
+          left: 2,
           top: 8,
           right: 2,
           bottom: 2,
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "Départ du : ",
-                  style: TextStyle(
-                    decorationColor: Colors.white,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Départ du : ",
+                        style: TextStyle(
+                          decorationColor: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          color: couleurEcriture,
+                        ),
+                      ),
+                      Text(
+                        date,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Text(
-                  date,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Heure de départ : ",
+                        style: TextStyle(
+                          decorationColor: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          color: couleurEcriture,
+                        ),
+                      ),
+                      Text(
+                        heure,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      )
+                    ],
                   ),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "Heure de départ : ",
-                  style: TextStyle(
-                    decorationColor: Colors.white,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Siège : ",
+                        style: TextStyle(
+                          decorationColor: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          color: couleurEcriture,
+                        ),
+                      ),
+                      Text(
+                        "N° $numeroDePlace",
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      )
+                    ],
                   ),
-                ),
-                Text(
-                  heure,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                )
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "Siège : ",
-                  style: TextStyle(
-                    decorationColor: Colors.white,
-                  ),
-                ),
-                Text(
-                  "N° $numeroDePlace",
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                )
-              ],
+                ],
+              ),
             ),
             const Expanded(child: SizedBox()),
             Padding(
@@ -302,9 +326,7 @@ class _MesTicketsState extends State<MesTickets> {
                       shape: WidgetStateProperty.all<OutlinedBorder>(
                         RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(30.0),
-                          side: const BorderSide(
-                              color: Color.fromARGB(255, 248, 244, 208),
-                              width: 2.0),
+                          side: BorderSide(color: couleurDetails!),
                         ),
                       ),
                     ),
@@ -353,10 +375,10 @@ class _MesTicketsState extends State<MesTickets> {
                         );
                       }
                     },
-                    child: const Text(
+                    child: Text(
                       " Détails du ticket ",
                       style: TextStyle(
-                        color: Color.fromARGB(255, 248, 244, 208),
+                        color: couleurDetails,
                       ),
                     ),
                   ),
@@ -372,28 +394,30 @@ class _MesTicketsState extends State<MesTickets> {
   Widget _buildRight() {
     return Center(
         child: Text(
-      "MVST",
+      "ETV",
       style: TextStyle(
-        color: Config.colors.bleuFonce,
+        letterSpacing: 6,
+        decorationColor: Config.colors.couleurPrimaireA,
+        color: Config.colors.couleurPrimaireA,
         fontFamily: 'Lobster',
         shadows: const [
           Shadow(
-            color: Color.fromARGB(255, 248, 244, 208),
+            color: Colors.white,
             offset: Offset(1, 1),
             blurRadius: 1,
           ),
           Shadow(
-            color: Color.fromARGB(255, 248, 244, 208),
+            color: Colors.white,
             offset: Offset(-1, -1),
             blurRadius: 1,
           ),
           Shadow(
-            color: Color.fromARGB(255, 248, 244, 208),
+            color: Colors.white,
             offset: Offset(1, -1),
             blurRadius: 1,
           ),
           Shadow(
-            color: Color.fromARGB(255, 248, 244, 208),
+            color: Colors.white,
             offset: Offset(-1, 1),
             blurRadius: 1,
           ),

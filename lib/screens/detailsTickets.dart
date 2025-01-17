@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:etv/config/config.dart';
 import 'package:etv/qrcode/creationQrCode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -97,7 +98,7 @@ class _DetailsTicketsState extends State<DetailsTickets> {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 // les éléments du ticket
-                // première ligne (MVST)
+                // première ligne (ETV)
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
@@ -105,26 +106,26 @@ class _DetailsTicketsState extends State<DetailsTickets> {
                       height: 25.0,
                       decoration: pw.BoxDecoration(
                         borderRadius: pw.BorderRadius.circular(10.0),
-                        border:
-                            pw.Border.all(width: 1.0, color: PdfColors.green),
+                        border: pw.Border.all(
+                            width: 1.0, color: PdfColors.yellow700),
                       ),
                       child: pw.Padding(
                         padding: const pw.EdgeInsets.all(2.0),
                         child: pw.Center(
-                          child: pw.Text(' Mieux Vous Servir Transport ',
-                              style:
-                                  const pw.TextStyle(color: PdfColors.green)),
+                          child: pw.Text('La compagnie qui vous rassure',
+                              style: const pw.TextStyle(
+                                  color: PdfColors.yellow700)),
                         ),
                       ),
                     ),
                     pw.Row(
                       children: [
                         pw.Text(
-                          'MVST',
+                          'ETV',
                           style: pw.TextStyle(
-                            fontSize: 20.0,
+                            fontSize: 18.0,
                             fontWeight: pw.FontWeight.bold,
-                            color: PdfColors.blue,
+                            color: PdfColors.red700,
                           ),
                         ),
                       ],
@@ -136,9 +137,9 @@ class _DetailsTicketsState extends State<DetailsTickets> {
                   child: pw.Row(
                     children: [
                       pw.Text(
-                        "Ticket Ref° ${widget.idTicket.toUpperCase()}",
+                        "Ref: ${widget.idTicket.toUpperCase()}",
                         style: const pw.TextStyle(
-                            fontSize: 7, color: PdfColors.grey),
+                            fontSize: 6, color: PdfColors.grey),
                       )
                     ],
                   ),
@@ -294,29 +295,13 @@ class _DetailsTicketsState extends State<DetailsTickets> {
                       width: 200,
                       height: 200,
                       child: pw.Image(pdfImage),
-/*
-FittedBox(
-                child: CreationQrCode.buildQrCode(
-                  idUtilisateur,
-                  idTicket,
-                  place,
-                  nom,
-                  contact,
-                  date,
-                  heure,
-                  depart,
-                  destination,
-                  etatScann,
-                ),
-              ),
-*/
                     ),
                   ),
                 ),
                 pw.SizedBox(height: 40),
                 pw.Center(
                   child: pw.Text(
-                    'La compagnie MVST vous souhaite bon voyage!',
+                    'La compagnie ETV vous souhaite bon voyage!',
                     style: pw.TextStyle(
                         font: pw.Font.courier(),
                         fontItalic: pw.Font.timesItalic()),
@@ -344,26 +329,26 @@ FittedBox(
 
     // Obtenir le répertoire de stockage externe
     final directory = await getExternalStorageDirectory();
-    final mvstDirectory = Directory('${directory!.path}/TICKETS MVST');
-    //final mvstDirectory = Directory('${directory!.path}/TICKETS MVST');
+    final ETVDirectory = Directory('${directory!.path}/TICKETS ETV');
+    //final ETVDirectory = Directory('${directory!.path}/TICKETS ETV');
 
     // Créer le répertoire s'il n'existe pas
-    if (!await mvstDirectory.exists()) {
-      await mvstDirectory.create(recursive: true);
+    if (!await ETVDirectory.exists()) {
+      await ETVDirectory.create(recursive: true);
     }
 
     // Créer un nouveau nom de fichier unique
     var fichier = nomDuFichier;
-    var file = File('${mvstDirectory.path}/$fichier');
+    var file = File('${ETVDirectory.path}/$fichier');
     int count = 1;
     while (await file.exists()) {
       final nouveauNom = '${nomDuFichier.replaceAll('.pdf', '')}_$count.pdf';
       fichier = nouveauNom;
-      file = File('${mvstDirectory.path}/$fichier');
+      file = File('${ETVDirectory.path}/$fichier');
       count++;
     }
     // Définir le chemin du fichier
-    final cheminFichier = '${mvstDirectory.path}/$fichier';
+    final cheminFichier = '${ETVDirectory.path}/$fichier';
 
     // Enregistrer le fichier PDF
     final fic = File(cheminFichier);
@@ -385,13 +370,13 @@ FittedBox(
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.blueGrey,
+      backgroundColor: const Color.fromARGB(217, 245, 229, 162),
       appBar: AppBar(
         title: const Text(
           'Details du ticket',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.blueGrey,
+        backgroundColor: const Color.fromARGB(133, 222, 207, 146),
         centerTitle: true,
         iconTheme: const IconThemeData(
           color: Colors.white,
@@ -400,7 +385,7 @@ FittedBox(
       body: Padding(
         padding: const EdgeInsets.only(left: 6, right: 6, bottom: 6.0),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Center(
               child: TicketWidget(
@@ -428,10 +413,10 @@ FittedBox(
       ),
       floatingActionButton: ElevatedButton(
         onPressed: () => genererPDF(context),
-        child: const Text(
+        child: Text(
           'Imprimer',
           style: TextStyle(
-            color: Color.fromARGB(255, 10, 127, 229),
+            color: Config.colors.couleurPrimaireA,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -474,7 +459,7 @@ class TicketData extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // première ligne (MVST)
+        // première ligne (ETV)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -482,24 +467,25 @@ class TicketData extends StatelessWidget {
               height: 25.0,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30.0),
-                border: Border.all(width: 1.0, color: Colors.green),
+                border: Border.all(
+                    width: 1.0, color: Config.colors.couleurSecondaireA),
               ),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.all(2.0),
                 child: Center(
                   child: Text(
-                    ' Mieux Vous Servir Transport ',
-                    style: TextStyle(color: Colors.green),
+                    ' La compagnie qui vous rassure ',
+                    style: TextStyle(color: Config.colors.couleurSecondaireA),
                   ),
                 ),
               ),
             ),
-            const Row(
+            Row(
               children: [
                 Text(
-                  'MVST',
+                  'ETV',
                   style: TextStyle(
-                    color: Color.fromARGB(255, 10, 127, 229),
+                    color: Config.colors.couleurPrimaireA,
                     fontSize: 20.0,
                     fontWeight: FontWeight.bold,
                   ),
@@ -514,8 +500,8 @@ class TicketData extends StatelessWidget {
           child: Row(
             children: [
               Text(
-                "Ticket Ref ${idTicket.toUpperCase()}",
-                style: TextStyle(fontSize: 7, color: Colors.grey),
+                "Ref:${idTicket.toUpperCase()}",
+                style: TextStyle(fontSize: 6, color: Colors.grey),
               )
             ],
           ),
@@ -527,8 +513,8 @@ class TicketData extends StatelessWidget {
             child: Text(
               '$depart -> $destination',
               style: const TextStyle(
-                  color: Color.fromARGB(255, 9, 15, 123),
-                  fontSize: 20.0,
+                  color: Color.fromARGB(255, 58, 3, 3),
+                  fontSize: 18.0,
                   fontWeight: FontWeight.bold),
             ),
           ),
@@ -673,7 +659,7 @@ class TicketData extends StatelessWidget {
         const SizedBox(height: 20),
         const Center(
           child: Text(
-            'La compagnie MVST vous souhaite bon voyage!',
+            'La compagnie ETV vous souhaite bon voyage!',
             style: TextStyle(fontFamily: 'Lobster'),
           ),
         ),

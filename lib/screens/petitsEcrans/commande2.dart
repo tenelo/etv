@@ -2,8 +2,8 @@ import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/models/mesfonctions.dart';
+import 'package:etv/screens/home.dart';
 import 'package:etv/screens/petitsEcrans/choixPlace2.dart';
-import 'package:etv/screens/petitsEcrans/home2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -89,7 +89,7 @@ class _Commande2State extends State<Commande2> {
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const Home2(),
+                        builder: (context) => const Home(),
                       ),
                     );
                   },
