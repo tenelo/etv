@@ -4,11 +4,11 @@ import 'package:etv/authentification/connection.dart';
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/config/config.dart';
+import 'package:etv/models/mesfonctions.dart';
 import 'package:etv/models/models.dart';
 import 'package:etv/screens/choixPlace.dart';
 import 'package:etv/screens/infos.dart';
 import 'package:etv/screens/mestickets.dart';
-import 'package:etv/screens/petitsEcrans/choixPlace2.dart';
 import 'package:etv/screens/tableauDesTickets.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -43,24 +43,10 @@ class _Home2State extends State<Home2> with SingleTickerProviderStateMixin {
   DateTime? dateChoisie;
   String? heureSelectionne;
   TimeOfDay? heureChoisie;
-  List<String> listeHeures = ['07:30', '08:00', '10:00', '19:00'];
-  List<String> listeDeparts = [
-    'Ouangolodougou',
-    'Ferké',
-    'Bouaké',
-    'Yamoussoukro',
-    'Abidjan'
-  ];
-  List<String> listeDestinations = [
-    'Ouangolodougou',
-    'Ferké',
-    'Tafiré',
-    'Niakara',
-    'Katiola',
-    'Bouaké',
-    'Yamoussoukro',
-    'Abidjan'
-  ];
+  List<String> listeHeures = [];
+  List<String> listeDeparts = [];
+  List<String> listeDestinations = [];
+
   String? departSelectionne;
   String? destinationSelectionnee;
   DateTime? _dateSelectionnee;
@@ -74,8 +60,20 @@ class _Home2State extends State<Home2> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
-    // Initialisez la liste des destinations en fonction de la liste des départs
     _mettreAJourDestinations();
+    chargerLesListes();
+  }
+
+  void chargerLesListes() async {
+    //List<String> destinations = await recupererDestinations();
+    List<String> departs = await recupererDeparts();
+    List<String> heures = await recupererHeuresDeparts();
+
+    setState(() {
+      // listeDestinations = destinations;
+      listeDeparts = departs;
+      listeHeures = heures;
+    });
   }
 
   Future<Map<String, dynamic>?> InformationsUtilisateur() async {
@@ -1257,49 +1255,29 @@ class _Home2State extends State<Home2> with SingleTickerProviderStateMixin {
                     setState(() {
                       _isLoading = true;
                     });
+
                     // Réinitialiser les tickets à 0
                     context.read<BlocCompteur>().add(EventInitialise());
-                    if (widget.tailleEcran >= 6) {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ChoixPlaces(
-                            idDate: dateFormatee!,
-                            id: user!.uid,
-                            depart: departSelectionne!,
-                            destination: destinationSelectionnee!,
-                            nom: _nomController.text,
-                            contact: _contactController.text,
-                            date: _dateController.text,
-                            heure: heureSelectionne!,
-                            prixDuBillet: prix!,
-                            mois: idMois!,
-                            moisAnnee: idMoisAnnee!,
-                            annee: idAnnee!,
-                          ),
+
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ChoixPlaces(
+                          idDate: dateFormatee!,
+                          id: user!.uid,
+                          depart: departSelectionne!,
+                          destination: destinationSelectionnee!,
+                          nom: _nomController.text,
+                          contact: _contactController.text,
+                          date: _dateController.text,
+                          heure: heureSelectionne!,
+                          prixDuBillet: prix!,
+                          mois: idMois!,
+                          moisAnnee: idMoisAnnee!,
+                          annee: idAnnee!,
                         ),
-                      );
-                    } else {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ChoixPlaces2(
-                            idDate: dateFormatee!,
-                            id: user!.uid,
-                            depart: departSelectionne!,
-                            destination: destinationSelectionnee!,
-                            nom: _nomController.text,
-                            contact: _contactController.text,
-                            date: _dateController.text,
-                            heure: heureSelectionne!,
-                            prixDuBillet: prix!,
-                            mois: idMois!,
-                            moisAnnee: idMoisAnnee!,
-                            annee: idAnnee!,
-                          ),
-                        ),
-                      );
-                    }
+                      ),
+                    );
 
                     setState(() {
                       _isLoading = false;
@@ -1352,21 +1330,15 @@ class _Home2State extends State<Home2> with SingleTickerProviderStateMixin {
       // Si le départ et la destination sont différents, mettre à jour la liste des destinations
       setState(() {
         if (departSelectionne != null) {
-          listeDestinations = listeDestinations
-              .where((destination) => destination != departSelectionne)
-              .toList();
+          recupererDestinationsDesAxes(departSelectionne!)
+              .then((nouvellesDestinations) {
+            setState(() {
+              listeDestinations = nouvellesDestinations;
+            });
+          });
         } else {
           // Réinitialisez la liste des destinations si aucun départ n'est sélectionné
-          listeDestinations = [
-            'Ouangolodougou',
-            'Ferké',
-            'Tafiré',
-            'Niakara',
-            'Katiola',
-            'Bouaké',
-            'Yamoussoukro',
-            'Abidjan'
-          ];
+          chargerLesListes();
         }
       });
     }
@@ -1395,27 +1367,17 @@ class _Home2State extends State<Home2> with SingleTickerProviderStateMixin {
                     destinationSelectionnee = null;
 
                     // Réinitialiser les listes de départ et destination
-                    listeDeparts = [
-                      'Ouangolodougou',
-                      'Ferké',
-                      'Bouaké',
-                      'Yamoussoukro',
-                      'Abidjan'
-                    ];
-
-                    listeDestinations = [
-                      'Ouangolodougou',
-                      'Ferké',
-                      'Tafiré',
-                      'Niakara',
-                      'Katiola',
-                      'Bouaké',
-                      'Yamoussoukro',
-                      'Abidjan'
-                    ];
+                    chargerLesListes();
                   });
 
-                  Navigator.of(context).pop(); // Fermer le pop-up
+                  // Rafraîchir la page en recréant l'état actuel
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => Home2(
+                              tailleEcran: widget.tailleEcran,
+                            )),
+                  );
                 },
                 child: Text(
                   'OK',
@@ -1448,18 +1410,19 @@ class _Home2State extends State<Home2> with SingleTickerProviderStateMixin {
                 // Ferme le pop-up et réinitialise la destination
                 setState(() {
                   destinationSelectionnee = null; // Efface la destination
-                  listeDestinations = [
-                    'Ouangolodougou',
-                    'Ferké',
-                    'Tafiré',
-                    'Niakara',
-                    'Katiola',
-                    'Bouaké',
-                    'Yamoussoukro',
-                    'Abidjan'
-                  ]; // Réinitialise la liste des destinations
+
+                  // Réinitialise la liste des destinations
+                  chargerLesListes();
                 });
-                Navigator.of(context).pop(); // Ferme le pop-up
+                // Navigator.of(context).pop(); // Ferme le pop-up
+                // Rafraîchir la page en recréant l'état actuel
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => Home2(
+                            tailleEcran: widget.tailleEcran,
+                          )),
+                );
               },
               child: Text(
                 'OK',

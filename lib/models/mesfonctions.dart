@@ -113,7 +113,7 @@ class ClasseListeDesPlaces {
       }
     } catch (error) {
     } finally {
-      await conn.close();
+      // await conn.close();
     }
   }
 }
@@ -244,7 +244,7 @@ Future<String> verifierEtAjouterPlace(
     await conn.query('ROLLBACK'); // Annuler la transaction en cas d'erreur
     return 'Erreur inattendue';
   } finally {
-    await conn.close(); // Toujours fermer la connexion
+    // await conn.close(); // Toujours fermer la connexion
   }
   return 'Erreur inattendue';
 }
@@ -320,7 +320,7 @@ Future<String> supprimerPlaces(
     return 'Erreur lors de la suppression';
   } finally {
     // Fermer la connexion à la base de données
-    await conn.close();
+    //await conn.close();
   }
 }
 
@@ -416,13 +416,107 @@ Future<void> processPlacesTemporaires() async {
       }
     }
 
-    print('Traitement terminé.');
+    //print('Traitement terminé.');
   } catch (e) {
-    print("Erreur lors du traitement : $e");
+    //print("Erreur lors du traitement : $e");
   } finally {
     await conn.query(
       'UPDATE EtatOperations SET operation_en_cours = 0 WHERE nom_operation = ?',
       ['processPlacesTemporaires'],
     );
+  }
+}
+
+Future<List<String>> recupererDestinations() async {
+  final conn = await Connexion.connexionDB();
+  try {
+    var result =
+        await conn.query('SELECT destination FROM ListeDesDestinations');
+
+    // Transformer les résultats en une liste de chaînes
+    List<String> destinations =
+        result.map((row) => row['destination'].toString()).toList();
+
+    return destinations;
+  } catch (error) {
+    return [];
+  } finally {
+    await conn.close();
+  }
+}
+
+Future<List<String>> recupererDeparts() async {
+  final conn = await Connexion.connexionDB();
+  try {
+    var result = await conn.query('SELECT depart FROM ListeDesDeparts');
+
+    // Transformer les résultats en une liste de chaînes
+    List<String> departs =
+        result.map((row) => row['depart'].toString()).toList();
+
+    return departs;
+  } catch (error) {
+    return [];
+  } finally {
+    await conn.close();
+  }
+}
+
+Future<List<String>> recupererHeuresDeparts() async {
+  final conn = await Connexion.connexionDB();
+  try {
+    var result = await conn.query('SELECT heure FROM HeuresDeDeparts');
+
+    // Transformer les résultats en une liste de chaînes
+    List<String> heures = result.map((row) => row['heure'].toString()).toList();
+
+    return heures;
+  } catch (error) {
+    return [];
+  } finally {
+    await conn.close();
+  }
+}
+
+Future<List<String>> recupererDestinationsDesAxes(String valeur) async {
+  // Vérifier que la valeur n'est pas vide ou nulle
+  if (valeur.isEmpty) {
+    return [];
+  }
+
+  // Établir la connexion
+  final conn = await Connexion.connexionDB();
+  try {
+    // Récupérer tous les axes depuis la table
+    var resultat = await conn.query('SELECT axe FROM PrixDesTickets');
+
+    // Liste des destinations à retourner
+    List<String> destinations = [];
+
+    // Parcourir les résultats
+    for (var row in resultat) {
+      String axe = row['axe'] as String;
+
+      // Découper l'axe en départ et destination
+      List<String> axeSplit = axe.split(' ');
+      if (axeSplit.length > 1) {
+        String depart = axeSplit[0];
+        String destination = axeSplit[1];
+
+        // Ajouter la destination si le départ correspond à la valeur
+        if (depart == valeur) {
+          destinations.add(destination);
+        }
+      }
+    }
+
+    return destinations;
+  } catch (e) {
+    // Afficher un message d'erreur pour faciliter le débogage
+    print('Erreur lors de la récupération des destinations : $e');
+    return [];
+  } finally {
+    // Toujours fermer la connexion
+    await conn.close();
   }
 }

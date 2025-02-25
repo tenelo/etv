@@ -66,3 +66,10 @@ class ImageModel {
     );
   }
 }
+
+class InfosTarifs {
+  final String depart;
+  final String destination;
+  final int prix;
+  InfosTarifs(this.depart, this.destination, this.prix);
+}

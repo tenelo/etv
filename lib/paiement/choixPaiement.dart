@@ -112,7 +112,7 @@ class _ChoixPaiementState extends State<ChoixPaiement> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: Duration(seconds: 2), // Durée du SnackBar
-        backgroundColor: Config.colors.bleuFonce2,
+        backgroundColor: Config.colors.couleurSecondaireA,
         content: Text(
           'Le paiement a été effectué avec succès',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -286,7 +286,12 @@ class _ChoixPaiementState extends State<ChoixPaiement> {
                                                   Navigator.popUntil(context,
                                                       (route) => route.isFirst);
                                                 },
-                                                child: const Text('Annuler'),
+                                                child: Text(
+                                                  'Annuler',
+                                                  style: TextStyle(
+                                                      color: Config.colors
+                                                          .couleurPrimaireB),
+                                                ),
                                               ),
                                               TextButton(
                                                 onPressed: () async {
@@ -296,7 +301,10 @@ class _ChoixPaiementState extends State<ChoixPaiement> {
                                                   Navigator.popUntil(context,
                                                       (route) => route.isFirst);
                                                 },
-                                                child: const Text('Valider'),
+                                                child: Text('Valider',
+                                                    style: TextStyle(
+                                                        color: Config.colors
+                                                            .couleurPrimaireB)),
                                               ),
                                             ],
                                           )

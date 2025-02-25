@@ -41,7 +41,7 @@ class _InformationsState extends State<Informations> {
                 NavigationRailDestination(
                   icon: Icon(Icons.location_on_outlined, color: Colors.white),
                   label: Text(
-                    'Les Gares',
+                    'Nos Gares',
                     style: TextStyle(
                         color: Colors.white, fontWeight: FontWeight.bold),
                   ),
@@ -53,7 +53,7 @@ class _InformationsState extends State<Informations> {
                     color: Colors.white,
                   ),
                   label: Text(
-                    'Les prix',
+                    'Nos tarifs',
                     style: TextStyle(
                         color: Colors.white, fontWeight: FontWeight.bold),
                   ),

@@ -4,6 +4,7 @@ import 'package:etv/authentification/connection.dart';
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/config/config.dart';
+import 'package:etv/models/mesfonctions.dart';
 import 'package:etv/models/models.dart';
 import 'package:etv/screens/choixPlace.dart';
 import 'package:etv/screens/infos.dart';
@@ -41,24 +42,10 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   DateTime? dateChoisie;
   String? heureSelectionne;
   TimeOfDay? heureChoisie;
-  List<String> listeHeures = ['07:30', '08:00', '10:00', '19:00'];
-  List<String> listeDeparts = [
-    'Ouangolodougou',
-    'Ferké',
-    'Bouaké',
-    'Yamoussoukro',
-    'Abidjan'
-  ];
-  List<String> listeDestinations = [
-    'Ouangolodougou',
-    'Ferké',
-    'Tafiré',
-    'Niakara',
-    'Katiola',
-    'Bouaké',
-    'Yamoussoukro',
-    'Abidjan'
-  ];
+  List<String> listeHeures = [];
+  List<String> listeDeparts = [];
+  List<String> listeDestinations = [];
+
   String? departSelectionne;
   String? destinationSelectionnee;
   DateTime? _dateSelectionnee;
@@ -72,8 +59,27 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
-    // Initialisez la liste des destinations en fonction de la liste des départs
     _mettreAJourDestinations();
+    chargerLesListes();
+  }
+
+  void rafraichir() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => Home()),
+    );
+  }
+
+  void chargerLesListes() async {
+    //List<String> destinations = await recupererDestinations();
+    List<String> departs = await recupererDeparts();
+    List<String> heures = await recupererHeuresDeparts();
+
+    setState(() {
+      // listeDestinations = destinations;
+      listeDeparts = departs;
+      listeHeures = heures;
+    });
   }
 
   Future<Map<String, dynamic>?> InformationsUtilisateur() async {
@@ -220,6 +226,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final counterBloc = BlocProvider.of<BlocCompteur>(context);
     return Scaffold(
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
@@ -408,7 +415,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.only(
-                          left: 14, top: 20.0, right: 14, bottom: 20),
+                          left: 10, top: 20.0, right: 10, bottom: 20),
                       child: Form(
                         key: _formKey,
                         child: Center(
@@ -421,9 +428,9 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                   // TRAJET
                                   Padding(
                                     padding: const EdgeInsets.only(
-                                        left: 8.0,
+                                        left: 4.0,
                                         top: 4.0,
-                                        right: 8.0,
+                                        right: 4.0,
                                         bottom: 2.0),
                                     child: SizedBox(
                                       height: 78,
@@ -512,7 +519,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                               color: Config
                                                   .colors.couleurSecondaireA,
                                               Icons.airport_shuttle_sharp,
-                                              size: 22,
+                                              size: 20,
                                             ),
                                             // FormField pour DropdownButton de destination
                                             FormField<String>(
@@ -595,9 +602,9 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                   // DATE
                                   Padding(
                                     padding: const EdgeInsets.only(
-                                        left: 8.0,
+                                        left: 4.0,
                                         top: 4.0,
-                                        right: 8.0,
+                                        right: 4.0,
                                         bottom: 2.0),
                                     child: GestureDetector(
                                       onTap: () async {
@@ -672,9 +679,9 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                   // HEURE
                                   Padding(
                                     padding: const EdgeInsets.only(
-                                        left: 8.0,
+                                        left: 4.0,
                                         top: 4.0,
-                                        right: 8.0,
+                                        right: 4.0,
                                         bottom: 2.0),
                                     child: SizedBox(
                                       height: 78,
@@ -706,8 +713,11 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                                           'Heure de départ ',
                                                       style: TextStyle(
                                                         fontSize: 14,
-                                                        color: Config.colors
-                                                            .couleurSecondaireA,
+                                                        color: heureSelectionne !=
+                                                                null
+                                                            ? Colors.black
+                                                            : Config.colors
+                                                                .couleurSecondaireA,
                                                       ),
                                                     ),
                                                     Icon(
@@ -749,7 +759,10 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                                     setState(() {
                                                       _isLoading = true;
                                                     });
-
+                                                    counterBloc
+                                                        .add(EventInitialise());
+                                                    listeDesPlacesChoisies
+                                                        .clear();
                                                     try {
                                                       // Vérifie si l'utilisateur est connecté
                                                       final _user =
@@ -855,17 +868,22 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                         ),
                                       ),
                                       IconButton(
-                                        icon: const Icon(Icons.refresh_sharp),
+                                        icon: const Icon(Icons.autorenew),
                                         iconSize: 30,
                                         color: Config.colors.couleurSecondaireA,
-                                        onPressed: () {
-                                          // Rafraîchir la page en recréant l'état actuel
-                                          Navigator.pushReplacement(
-                                            context,
-                                            MaterialPageRoute(
-                                                builder: (context) => Home()),
-                                          );
-                                        },
+                                        onPressed: () => rafraichir(),
+                                      ),
+                                      TextButton(
+                                        onPressed: () => rafraichir(),
+                                        child: Text(
+                                          'Actualiser',
+                                          style: TextStyle(
+                                            color: Config
+                                                .colors.couleurSecondaireA,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -1076,7 +1094,9 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       items: listeHeures.map((String hour) {
         return PopupMenuItem<String>(
           value: hour,
-          child: Text(hour),
+          child: Text(
+            hour,
+          ),
         );
       }).toList(),
     );
@@ -1286,7 +1306,6 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
 
                     // Réinitialiser les tickets à 0
                     context.read<BlocCompteur>().add(EventInitialise());
-
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
@@ -1358,21 +1377,15 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       // Si le départ et la destination sont différents, mettre à jour la liste des destinations
       setState(() {
         if (departSelectionne != null) {
-          listeDestinations = listeDestinations
-              .where((destination) => destination != departSelectionne)
-              .toList();
+          recupererDestinationsDesAxes(departSelectionne!)
+              .then((nouvellesDestinations) {
+            setState(() {
+              listeDestinations = nouvellesDestinations;
+            });
+          });
         } else {
           // Réinitialisez la liste des destinations si aucun départ n'est sélectionné
-          listeDestinations = [
-            'Ouangolodougou',
-            'Ferké',
-            'Tafiré',
-            'Niakara',
-            'Katiola',
-            'Bouaké',
-            'Yamoussoukro',
-            'Abidjan'
-          ];
+          chargerLesListes();
         }
       });
     }
@@ -1401,27 +1414,14 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                     destinationSelectionnee = null;
 
                     // Réinitialiser les listes de départ et destination
-                    listeDeparts = [
-                      'Ouangolodougou',
-                      'Ferké',
-                      'Bouaké',
-                      'Yamoussoukro',
-                      'Abidjan'
-                    ];
-
-                    listeDestinations = [
-                      'Ouangolodougou',
-                      'Ferké',
-                      'Tafiré',
-                      'Niakara',
-                      'Katiola',
-                      'Bouaké',
-                      'Yamoussoukro',
-                      'Abidjan'
-                    ];
+                    chargerLesListes();
                   });
 
-                  Navigator.of(context).pop(); // Fermer le pop-up
+                  // Rafraîchir la page en recréant l'état actuel
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (context) => Home()),
+                  );
                 },
                 child: Text(
                   'OK',
@@ -1454,18 +1454,16 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                 // Ferme le pop-up et réinitialise la destination
                 setState(() {
                   destinationSelectionnee = null; // Efface la destination
-                  listeDestinations = [
-                    'Ouangolodougou',
-                    'Ferké',
-                    'Tafiré',
-                    'Niakara',
-                    'Katiola',
-                    'Bouaké',
-                    'Yamoussoukro',
-                    'Abidjan'
-                  ]; // Réinitialise la liste des destinations
+
+                  // Réinitialise la liste des destinations
+                  chargerLesListes();
                 });
-                Navigator.of(context).pop(); // Ferme le pop-up
+                // Navigator.of(context).pop(); // Ferme le pop-up
+                // Rafraîchir la page en recréant l'état actuel
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (context) => Home()),
+                );
               },
               child: Text(
                 'OK',

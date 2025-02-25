@@ -70,7 +70,6 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
     _heure = widget.heure;
     _depart = widget.depart;
     _destination = widget.destination;
-
     _loadData();
     startCountdown();
   }
@@ -144,7 +143,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                 onPressed: () {
                   if (listeDesPlacesChoisies.isNotEmpty) {
                     stopCountdown();
-                    Navigator.pushReplacement(
+                    Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) => Tickets(
@@ -650,7 +649,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
             onTap: () {
               if (listeDesPlacesChoisies.isNotEmpty) {
                 stopCountdown();
-                Navigator.pushReplacement(
+                Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => Tickets(
@@ -702,7 +701,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                     onPressed: () {
                       if (listeDesPlacesChoisies.isNotEmpty) {
                         stopCountdown();
-                        Navigator.pushReplacement(
+                        Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => Tickets(

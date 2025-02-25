@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:etv/config/config.dart';
 import 'package:etv/models/mesfonctions.dart';
 import 'package:etv/paiement/choixPaiement.dart';
-import 'package:etv/screens/petitsEcrans/choixPaiement2.dart';
+import 'package:etv/paiement/choixPaiement2.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:ticket_material/ticket_material.dart';
@@ -91,8 +91,6 @@ class _TicketsState extends State<Tickets> {
               itemCount: widget.nombreDeTicket,
               itemBuilder: (BuildContext context, int index) {
                 int numDePlace = widget.place[index];
-                listeDeVerification
-                    .add(numDePlace); // Ajoute les places à vérifier
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8.0),
                   child: TicketMaterial(

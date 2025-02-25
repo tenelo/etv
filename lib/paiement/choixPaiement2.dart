@@ -153,7 +153,7 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: Duration(seconds: 2), // Durée du SnackBar
-        backgroundColor: Config.colors.bleuFonce2,
+        backgroundColor: Config.colors.couleurSecondaireA,
         content: Text(
           'Le paiement a été effectué avec succès',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),

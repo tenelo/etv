@@ -121,7 +121,7 @@ Widget carteInfos(
                   _appel(contact);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color.fromARGB(132, 5, 82, 121),
+                  backgroundColor: Config.colors.couleurPrimaireC,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10.0),
                   ),

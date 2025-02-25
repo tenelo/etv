@@ -144,7 +144,7 @@ class _ChoixPlaces2State extends State<ChoixPlaces2> {
                 onPressed: () {
                   if (listeDesPlacesChoisies.isNotEmpty) {
                     stopCountdown();
-                    Navigator.pushReplacement(
+                    Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) => Tickets(
@@ -652,7 +652,7 @@ class _ChoixPlaces2State extends State<ChoixPlaces2> {
             onTap: () {
               if (listeDesPlacesChoisies.isNotEmpty) {
                 stopCountdown();
-                Navigator.pushReplacement(
+                Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => Tickets(
@@ -704,7 +704,7 @@ class _ChoixPlaces2State extends State<ChoixPlaces2> {
                     onPressed: () {
                       if (listeDesPlacesChoisies.isNotEmpty) {
                         stopCountdown();
-                        Navigator.pushReplacement(
+                        Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => Tickets(

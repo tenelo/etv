@@ -60,8 +60,8 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-    // Lancer la fonction en arrière-plan
-    // Lancer la tâche lourde dans un Isolate
+
+    // Lancer la fonction en arrière-plan , lancer la tâche lourde dans un Isolate
     _runIsolateTask();
   }
 
@@ -82,12 +82,6 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     tailleEcran = calculeTailleEcran(context).round();
-    double screenWidth = MediaQuery.of(context).size.width;
-    double screenHeight = MediaQuery.of(context).size.height;
-    print(" §§§§ TAILLE sans arrondi ${calculeTailleEcran(context)} §§§§ ");
-    print(" §§§§ TAILLE ECRAN $tailleEcran §§§§ ");
-    print(" §§§§ screenWidth $screenWidth §§§§ ");
-    print(" §§§§ screenHeight $screenHeight §§§§ ");
     return BlocProvider(
       create: (context) => BlocCompteur(),
       child: MaterialApp(
@@ -203,7 +197,6 @@ Future<void> _checkTermsAcceptance(BuildContext ctx) async {
       );
     } else {
       //petits écrans , moins de 6 pouces
-
       Navigator.of(ctx).pushReplacement(
         MaterialPageRoute(
             builder: (context) => Home2(
