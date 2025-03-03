@@ -2,7 +2,7 @@
 
 import 'package:etv/config/config.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
+import 'package:flutter_direct_caller_plugin/flutter_direct_caller_plugin.dart';
 
 class LocalisationsDesGars extends StatefulWidget {
   LocalisationsDesGars({super.key});
@@ -117,8 +117,8 @@ Widget carteInfos(
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  _appel(contact);
+                onPressed: () async {
+                  FlutterDirectCallerPlugin.callNumber(contact);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Config.colors.couleurPrimaireC,
@@ -137,8 +137,4 @@ Widget carteInfos(
       ),
     ),
   );
-}
-
-_appel(String numero) async {
-  bool? res = await FlutterPhoneDirectCaller.callNumber(numero);
 }

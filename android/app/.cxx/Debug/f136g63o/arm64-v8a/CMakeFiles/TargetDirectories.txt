@@ -1,0 +1,2 @@
+C:/Users/Eti/.vscode/etv/android/app/.cxx/Debug/f136g63o/arm64-v8a/CMakeFiles/edit_cache.dir
+C:/Users/Eti/.vscode/etv/android/app/.cxx/Debug/f136g63o/arm64-v8a/CMakeFiles/rebuild_cache.dir

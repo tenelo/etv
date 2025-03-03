@@ -349,7 +349,7 @@ pour lequels l'utilisateur n'est allé au terme du procecus
 cela crée des places occupée dans la table 'Departs' pourtant n'appartenant à aucun
 utilisateur.  
 */
-Future<void> processPlacesTemporaires() async {
+Future<void> suppressionPlacesTemporaires() async {
   final conn = await Connexion.connexionDB();
 
   try {
