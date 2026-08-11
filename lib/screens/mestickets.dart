@@ -1,175 +1,263 @@
-import 'dart:async';
-import 'dart:math';
+import 'dart:convert';
 
-import 'package:etv/config/config.dart';
-import 'package:etv/screens/detailsTickets.dart';
-import 'package:etv/screens/petitsEcrans/detailsTickets2.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:etv/config/config.dart';
+import 'package:etv/config/responsive.dart';
+import 'package:etv/main.dart';
+import 'package:etv/mes_services/mesFonctions.dart';
+import 'package:etv/screens/detailsTickets.dart';
 import 'package:ticket_material/ticket_material.dart';
 
-int? tailleEcran;
-
-Color? couleurTicket;
-Color? couleurEcriture;
-Color? couleurDetails;
-DateTime? dateActuelle = DateTime.now();
-DateTime? dateDemain = DateTime.utc(
-    dateActuelle!.year, dateActuelle!.month, dateActuelle!.day + 1);
-DateTime? dateApresDemain = DateTime.utc(
-    dateActuelle!.year, dateActuelle!.month, dateActuelle!.day + 2);
-
-DateTime? dateAujourdhui =
-    DateTime.utc(dateActuelle!.year, dateActuelle!.month, dateActuelle!.day);
-String? dateDAujourdhui;
-String? dateDeDemain;
-String? dateDapresDemain;
-
 class MesTickets extends StatefulWidget {
-  const MesTickets({
-    super.key,
-    required this.idUtilisateur,
-  });
+  const MesTickets({super.key, required this.idUtilisateur});
   final String idUtilisateur;
+
   @override
   State<MesTickets> createState() => _MesTicketsState();
 }
 
-class _MesTicketsState extends State<MesTickets> {
+class _MesTicketsState extends State<MesTickets> with RouteAware {
+  static const int _pas = 20;
+
+  List<Map<String, dynamic>> _tickets = [];
+  bool _chargement = false;
+  bool _chargementPlus = false;
+  bool _erreurReseau = false;
+  int _total = 0;
+  bool _toutCharge = false;
+
+  final _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
-    dateActuelle = DateTime.now();
-    dateDAujourdhui =
-        DateFormat('EEEE d MMMM y', 'fr_FR').format(dateAujourdhui!);
-    dateDeDemain = DateFormat('EEEE d MMMM y', 'fr_FR').format(dateDemain!);
-    dateDapresDemain =
-        DateFormat('EEEE d MMMM y', 'fr_FR').format(dateApresDemain!);
+    _initDates();
+    _chargerPremierePage();
+    _scrollController.addListener(_onScroll);
   }
 
-  Stream<List<Map<String, dynamic>>> recuperationDeMesTickets() async* {
-    final conn = await Connexion.connexionDB();
-    try {
-      var results = await conn.query(
-          'SELECT * FROM Tickets WHERE idUtilisateur = ? ORDER BY dateDeCreation DESC LIMIT 30',
-          [widget.idUtilisateur]);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) routeObserver.subscribe(this, route);
+  }
 
-      List<Map<String, dynamic>> tickets = [];
-      for (var row in results) {
-        tickets.add({
-          'id': row['id'],
-          'documentId': row['documentId'],
-          'idUtilisateur': row['idUtilisateur'],
-          'nom': row['nom'],
-          'telephone': row['telephone'],
-          'date': row['date'],
-          'heure': row['heure'],
-          'depart': row['depart'],
-          'destination': row['destination'],
-          'prixDuTicket': row['prixDuTicket'],
-          'place': row['place'],
-          'etatScanne': row['etatScanne'],
-          'statut': row['statut'],
-          'dateDeCreation': row['dateDeCreation'],
-          'datePourCalcule': row['datePourCalcule'],
-          'scanneDate': row['scanneDate'],
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() {}
+
+  void _initDates() {}
+
+  Future<void> _chargerPremierePage() async {
+    if (!mounted) return;
+    setState(() {
+      _chargement = true;
+      _erreurReseau = false;
+      _tickets.clear();
+      _total = 0;
+      _toutCharge = false;
+    });
+
+    await _chargerPage(0);
+  }
+
+  Future<void> _chargerPage(int offset) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$kBaseUrl/recuperation_mes_tickets.php'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'idUtilisateur': widget.idUtilisateur,
+              'offset': offset,
+              'limit': _pas,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true) {
+          final nouveaux = List<Map<String, dynamic>>.from(data['tickets']);
+          if (mounted) {
+            setState(() {
+              if (offset == 0) {
+                _tickets = nouveaux;
+              } else {
+                _tickets.addAll(nouveaux);
+              }
+              _total = data['total'] ?? _tickets.length;
+              _toutCharge = _tickets.length >= _total;
+            });
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _erreurReseau = true);
+        afficherErreur(context, e);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _chargement = false;
+          _chargementPlus = false;
         });
       }
+    }
+  }
 
-      yield tickets; // émettre les tickets à chaque requête
-    } catch (error) {
-      yield [];
-    } finally {
-      await conn.close();
+  void _onScroll() {
+    if (_chargementPlus || _toutCharge) return;
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 150) {
+      setState(() => _chargementPlus = true);
+      _chargerPage(_tickets.length);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    tailleEcran = calculeTailleEcran(context).round();
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: recuperationDeMesTickets(),
-            builder: (BuildContext context,
-                AsyncSnapshot<List<Map<String, dynamic>>> snapshot) {
-              if (snapshot.hasError) {
-                return Center(
-                  child: Text(
-                    'Problème de connexion',
+    final c = Config.colors;
+    final r = Responsive.ofContext(context);
+
+    if (_chargement && _tickets.isEmpty) {
+      return Scaffold(
+        backgroundColor: c.homeBackground,
+        body: Center(
+          child: CircularProgressIndicator(color: c.homeButtonPrimary),
+        ),
+      );
+    }
+
+    if (_erreurReseau && _tickets.isEmpty) {
+      return Scaffold(
+        backgroundColor: c.homeBackground,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.wifi_off_outlined,
+                color: c.homeButtonPrimary,
+                size: 48,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Vérifiez la connexion',
+                style: TextStyle(
+                  color: c.homeTextPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _chargerPremierePage,
+                child: const Text('Réessayer'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_tickets.isEmpty) {
+      return Scaffold(
+        backgroundColor: c.homeBackground,
+        body: RefreshIndicator(
+          color: c.homeButtonPrimary,
+          onRefresh: _chargerPremierePage,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(height: r.h(0.3)),
+              Column(
+                children: [
+                  Icon(
+                    Icons.receipt_long_outlined,
+                    color: c.homeButtonPrimary.withValues(alpha: 0.4),
+                    size: 64,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    "Vous n'avez aucun ticket",
                     style: TextStyle(
-                        color: Config.colors.couleurPrimaireA,
-                        fontWeight: FontWeight.bold),
+                      color: c.homeTextPrimary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Réservez votre premier voyage',
+                    style: TextStyle(
+                      color: c.homeTextPrimary.withValues(alpha: 0.5),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: c.homeBackground,
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: c.homeButtonPrimary,
+          onRefresh: _chargerPremierePage,
+          child: ListView.builder(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.symmetric(horizontal: r.w(0.04), vertical: 12),
+            itemCount: _tickets.length + (_toutCharge ? 0 : 1),
+            itemBuilder: (context, index) {
+              if (index == _tickets.length) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: _chargementPlus
+                        ? CircularProgressIndicator(color: c.homeButtonPrimary)
+                        : Text(
+                            '${_total - _tickets.length} ticket(s) de plus...',
+                            style: TextStyle(
+                              color: c.homeTextPrimary.withValues(alpha: 0.5),
+                              fontSize: 12,
+                            ),
+                          ),
                   ),
                 );
               }
 
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return Center(
-                    child: CircularProgressIndicator(
-                  color: Config.colors.couleurSecondaireA,
-                ));
-              }
+              final ticket = _tickets[index];
+              final typeVoyage = ticket['typeVoyage'] ?? 'standard';
+              final isVip = typeVoyage == 'vip';
+              final isActif = !_isTicketDatePassed(ticket['date']);
 
-              if (snapshot.data == null || snapshot.data!.isEmpty) {
-                return Center(
-                    child: Text(
-                  "Vous n'avez aucun ticket",
-                  style: TextStyle(
-                      color: Config.colors.couleurPrimaireA,
-                      fontWeight: FontWeight.bold),
-                ));
-              }
-
-              return ListView.builder(
-                itemCount: snapshot.data!.length,
-                itemBuilder: (BuildContext context, int index) {
-                  Map<String, dynamic> ticket = snapshot.data![index];
-                  var idTicket = ticket['documentId'];
-                  var verifDate = ticket['date'];
-
-                  if (verifDate == dateDAujourdhui ||
-                      verifDate == dateDeDemain ||
-                      verifDate == dateDapresDemain) {
-                    couleurTicket = const Color.fromARGB(217, 243, 218, 118);
-                    couleurEcriture = Colors.black;
-                    couleurDetails = Color.fromARGB(255, 253, 68, 68);
-                  } else {
-                    couleurTicket = const Color.fromARGB(255, 202, 147, 7);
-                    couleurEcriture = const Color.fromARGB(255, 224, 221, 221);
-                    couleurDetails = Colors.white;
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 4.0),
-                    child: TicketMaterial(
-                      height: 115,
-                      colorBackground: couleurTicket!,
-                      colorShadow: Colors.white,
-                      shadowSize: 2,
-                      radiusBorder: 8,
-                      leftChild: _buildLeft(
-                        context,
-                        idTicket,
-                        ticket['idUtilisateur'],
-                        ticket['nom'],
-                        ticket['telephone'],
-                        ticket['date'],
-                        ticket['heure'],
-                        ticket['depart'],
-                        ticket['destination'],
-                        ticket['place'],
-                        ticket['etatScanne'],
-                        ticket['prixDuTicket'].toString(),
-                        ticket['statut'],
-                        ticket['datePourCalcule'],
-                      ),
-                      rightChild: _buildRight(),
-                      tapHandler: () {},
-                    ),
-                  );
-                },
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _buildTicketCard(
+                  context,
+                  ticket: ticket,
+                  isVip: isVip,
+                  isActif: isActif,
+                  typeVoyage: typeVoyage,
+                  r: r,
+                ),
               );
             },
           ),
@@ -178,258 +266,239 @@ class _MesTicketsState extends State<MesTickets> {
     );
   }
 
-  Widget _buildLeft(
-      BuildContext context,
-      String idTicket,
-      String idUtilisateur,
-      String nom,
-      String contact,
-      String date,
-      String heure,
-      String depart,
-      String destination,
-      int numeroDePlace,
-      String etatScann,
-      String prixTicket,
-      String statut,
-      DateTime dateCalcule) {
-    return GestureDetector(
-      onTap: () {
-        if (tailleEcran! >= 6) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => DetailsTickets(
-                idTicket: idTicket,
-                idUtilisateur: idUtilisateur,
-                nom: nom,
-                contact: contact,
-                date: date,
-                heure: heure,
-                depart: depart,
-                destination: destination,
-                place: numeroDePlace,
-                etatScann: etatScann,
-                statut: statut,
-                prixTicket: prixTicket,
-                datePourCalcule: dateCalcule,
-              ),
-            ),
-          );
-        } else {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => DetailsTickets2(
-                idTicket: idTicket,
-                idUtilisateur: idUtilisateur,
-                nom: nom,
-                contact: contact,
-                date: date,
-                heure: heure,
-                depart: depart,
-                destination: destination,
-                place: numeroDePlace,
-                etatScann: etatScann,
-                statut: statut,
-                prixTicket: prixTicket,
-                datePourCalcule: dateCalcule,
-              ),
-            ),
-          );
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.only(
-          left: 2,
-          top: 8,
-          right: 2,
-          bottom: 2,
+  Widget _buildTicketCard(
+    BuildContext context, {
+    required Map<String, dynamic> ticket,
+    required bool isVip,
+    required bool isActif,
+    required String typeVoyage,
+    required Responsive r,
+  }) {
+    final c = Config.colors;
+    final bool isDatePassed = _isTicketDatePassed(ticket['date']);
+    final Color vertVip = isDatePassed
+        ? Color.fromARGB(255, 168, 241, 211)
+        : const Color(0xFF00D87E);
+    final Color couleurBadgeVip = isDatePassed ? Colors.grey[400]! : vertVip;
+
+    final Color cardBg = isDatePassed
+        ? Colors.grey[300]!
+        : c.homeBandeauBackground;
+    final Color accentColor = isDatePassed
+        ? Colors.grey[400]!
+        : (isActif
+              ? c.homeButtonPrimary
+              : c.homeTextPrimary.withValues(alpha: 0.4));
+    final Color textColor = isVip
+        ? (isDatePassed ? Colors.grey[400]! : c.homeTextPrimary)
+        : (isDatePassed ? Colors.black : c.homeTextPrimary);
+    final Color subTextColor = isVip
+        ? (isDatePassed ? Colors.grey[500]! : c.homeTextPrimary)
+        : (isDatePassed ? Colors.black : c.homeTextPrimary);
+
+    void ouvrirDetails() => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetailsTickets(
+          idTicket: ticket['documentId'],
+          idUtilisateur: ticket['idUtilisateur'],
+          nom: ticket['nom'],
+          contact: ticket['telephone'],
+          date: ticket['date'],
+          heure: ticket['heure'],
+          depart: ticket['depart'],
+          destination: ticket['destination'],
+          place: ticket['place'],
+          etatScann: ticket['etatScanne'],
+          statut: ticket['statut'],
+          prixTicket: ticket['prixDuTicket'].toString(),
+          datePourCalcule: ticket['datePourCalcule'] != null
+              ? DateTime.parse(ticket['datePourCalcule'])
+              : DateTime.now(),
+          typeVoyage: typeVoyage,
+        ),
+      ),
+    );
+
+    return TicketMaterial(
+      height: r.w(0.28),
+      colorBackground: cardBg,
+      radiusBorder: r.r(14, min: 11, max: 17),
+      flexLefSize: 72,
+      flexMaskSize: 6,
+      flexRightSize: 22,
+      colorShadow: isVip ? vertVip : accentColor,
+      shadowSize: 3,
+      tapHandler: ouvrirDetails,
+      leftChild: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: r.w(0.036),
+          vertical: r.w(0.026),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Départ du : ",
-                        style: TextStyle(
-                          decorationColor: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          color: couleurEcriture,
-                        ),
-                      ),
-                      Text(
-                        date,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Heure de départ : ",
-                        style: TextStyle(
-                          decorationColor: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          color: couleurEcriture,
-                        ),
-                      ),
-                      Text(
-                        heure,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      )
-                    ],
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Siège : ",
-                        style: TextStyle(
-                          decorationColor: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          color: couleurEcriture,
-                        ),
-                      ),
-                      Text(
-                        "N° $numeroDePlace",
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      )
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Expanded(child: SizedBox()),
-            Padding(
-              padding: const EdgeInsets.all(2.0),
-              child: Center(
-                child: SizedBox(
-                  height: 32,
-                  child: TextButton(
-                    style: ButtonStyle(
-                      shape: WidgetStateProperty.all<OutlinedBorder>(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30.0),
-                          side: BorderSide(color: couleurDetails!),
-                        ),
-                      ),
-                    ),
-                    onPressed: () {
-                      if (tailleEcran! >= 6) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => DetailsTickets(
-                              idTicket: idTicket,
-                              idUtilisateur: idUtilisateur,
-                              nom: nom,
-                              contact: contact,
-                              date: date,
-                              heure: heure,
-                              depart: depart,
-                              destination: destination,
-                              place: numeroDePlace,
-                              etatScann: etatScann,
-                              statut: statut,
-                              prixTicket: prixTicket,
-                              datePourCalcule: dateCalcule,
-                            ),
-                          ),
-                        );
-                      } else {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => DetailsTickets2(
-                              idTicket: idTicket,
-                              idUtilisateur: idUtilisateur,
-                              nom: nom,
-                              contact: contact,
-                              date: date,
-                              heure: heure,
-                              depart: depart,
-                              destination: destination,
-                              place: numeroDePlace,
-                              etatScann: etatScann,
-                              statut: statut,
-                              prixTicket: prixTicket,
-                              datePourCalcule: dateCalcule,
-                            ),
-                          ),
-                        );
-                      }
-                    },
-                    child: Text(
-                      " Détails du ticket ",
-                      style: TextStyle(
-                        color: couleurDetails,
-                      ),
-                    ),
+            Row(
+              children: [
+                Text(
+                  ticket['depart'],
+                  style: TextStyle(
+                    color: accentColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: r.sp(14, min: 11, max: 17),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    color: accentColor,
+                    size: 14,
+                  ),
+                ),
+                Flexible(
+                  child: Text(
+                    ticket['destination'],
+                    style: TextStyle(
+                      color: accentColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: r.sp(14, min: 11, max: 17),
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (isVip) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: couleurBadgeVip,
+                      borderRadius: BorderRadius.circular(
+                        r.r(8, min: 6, max: 10),
+                      ),
+                    ),
+                    child: const Text(
+                      '★ VIP',
+                      style: TextStyle(
+                        color: Color(0xFF050E08),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            Row(
+              children: [
+                Icon(
+                  Icons.calendar_today_outlined,
+                  color: accentColor.withValues(alpha: 0.7),
+                  size: 12,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    ticket['date'],
+                    style: TextStyle(
+                      color: subTextColor,
+                      fontSize: r.sp(11, min: 9, max: 13),
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                Icon(
+                  Icons.access_time_outlined,
+                  color: accentColor.withValues(alpha: 0.7),
+                  size: 12,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  '${formaterHeure(ticket['heure'])} h',
+                  style: TextStyle(
+                    color: textColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: r.sp(11, min: 9, max: 13),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Icon(
+                  Icons.event_seat_outlined,
+                  color: accentColor.withValues(alpha: 0.7),
+                  size: 12,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'Siège ${ticket['place']}',
+                  style: TextStyle(
+                    color: textColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: r.sp(11, min: 9, max: 13),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      rightChild: GestureDetector(
+        onTap: ouvrirDetails,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'ETV',
+              style: TextStyle(
+                color: accentColor,
+                fontFamily: 'Lobster',
+                fontSize: r.sp(18, min: 15, max: 21),
               ),
-            )
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(r.r(20, min: 16, max: 24)),
+                border: Border.all(
+                  color: isVip ? vertVip : accentColor,
+                  width: r.r(0.8, min: 0.6, max: 1.0),
+                ),
+              ),
+              child: Text(
+                'Détails',
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-
-  Widget _buildRight() {
-    return Center(
-        child: Text(
-      "ETV",
-      style: TextStyle(
-        letterSpacing: 6,
-        decorationColor: Config.colors.couleurPrimaireA,
-        color: Config.colors.couleurPrimaireA,
-        fontFamily: 'Lobster',
-        shadows: const [
-          Shadow(
-            color: Colors.white,
-            offset: Offset(1, 1),
-            blurRadius: 1,
-          ),
-          Shadow(
-            color: Colors.white,
-            offset: Offset(-1, -1),
-            blurRadius: 1,
-          ),
-          Shadow(
-            color: Colors.white,
-            offset: Offset(1, -1),
-            blurRadius: 1,
-          ),
-          Shadow(
-            color: Colors.white,
-            offset: Offset(-1, 1),
-            blurRadius: 1,
-          ),
-        ],
-      ),
-    ));
-  }
 }
 
-double calculeTailleEcran(BuildContext ctx) {
-  double screenWidth = MediaQuery.of(ctx).size.width;
-  double screenHeight = MediaQuery.of(ctx).size.height;
-  return sqrt(pow(screenWidth, 2) + pow(screenHeight, 2)) / 160.0;
+bool _isTicketDatePassed(String dateString) {
+  try {
+    final date = DateFormat('EEEE d MMMM y', 'fr_FR').parse(dateString);
+    final today = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
+    return date.isBefore(today);
+  } catch (_) {
+    return false;
+  }
 }

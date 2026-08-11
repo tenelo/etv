@@ -1,6 +1,7 @@
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/config/config.dart';
+import 'package:etv/config/responsive.dart';
 import 'package:etv/models/mesfonctions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -61,91 +62,41 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
       _isLoading = true;
     });
 
-    final conn = await Connexion.connexionDB();
-    String documentId =
+    final String documentId =
         "${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h";
 
     try {
-      // Démarrer une transaction
-      await conn.query('BEGIN');
+      final payload = {
+        'documentId': documentId,
+        'idUtilisateur': widget.id,
+        'nom': widget.nom,
+        'telephone': widget.contact,
+        'date': widget.date,
+        'heure': widget.heure,
+        'depart': widget.depart,
+        'destination': widget.destination,
+        'prixDuTicket': widget.prixUnitaire,
+        'places': widget.place,
+        'datePourCalcule': widget.datePourCalcule.toIso8601String(),
+      };
 
-      // Vérifier l'existence du document et l'insérer si nécessaire
-      var result = await conn.query(
-          'SELECT COUNT(*) FROM Departs WHERE documentId = ?', [documentId]);
+      final response = await Connexion.appelHTTP(
+        'ajouterTickets.php',
+        body: payload,
+      );
 
-      if (result.first[0] == 0) {
-        await conn.query(
-            '''INSERT INTO Departs (documentId, dateDeDepart, heureDeDepart, depart, destination, mois, moisAnnee, annee, placesChoisies, dateDeCreation) 
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())''',
-            [
-              documentId,
-              widget.idDate,
-              widget.heure,
-              widget.depart,
-              widget.destination,
-              widget.mois,
-              widget.moisAnnee,
-              widget.annee,
-              '[]',
-            ]);
+      if (response['success'] == true) {
+        listeDeVerification.clear();
+        messageEnCasDeSucces(context);
+      } else {
+        throw Exception(response['message'] ?? 'Erreur inconnue');
       }
-
-      // Créer la table 'Tickets' si elle n'existe pas (à déplacer hors de la boucle si possible)
-      await conn.query('''
-      CREATE TABLE IF NOT EXISTS Tickets (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        idUtilisateur VARCHAR(255),
-        nom VARCHAR(255),
-        telephone VARCHAR(255),
-        date VARCHAR(100),
-        heure VARCHAR(255),
-        depart VARCHAR(255),
-        destination VARCHAR(255),
-        prixDuTicket INT,
-        place INT,
-        etatScanne VARCHAR(255),
-        statut VARCHAR(255),
-        scanneDate VARCHAR(50),
-        dateDeCreation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (documentId) REFERENCES Departs(documentId)
-      )
-    ''');
-
-// Insérer les tickets dans la table 'Tickets' en une seule transaction
-      for (var _place in widget.place) {
-        await conn.query(
-            '''INSERT INTO Tickets (documentId, idUtilisateur, nom, telephone, date, heure, depart, destination, prixDuTicket, place, etatScanne, statut, datePourCalcule, scanneDate, dateDeCreation) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nonScanné', 'valide', ?, '', NOW())''',
-            [
-              documentId,
-              widget.id,
-              widget.nom,
-              widget.contact,
-              widget.date,
-              widget.heure,
-              widget.depart,
-              widget.destination,
-              widget.prixUnitaire,
-              _place,
-              widget.datePourCalcule,
-            ]);
-      }
-
-      // Finaliser la transaction
-      await conn.query('COMMIT');
-
-      // Nettoyer et afficher un message en cas de succès
-      listeDeVerification.clear();
-      messageEnCasDeSucces(context);
     } catch (error) {
-      // Annuler la transaction en cas d'erreur
-      await conn.query('ROLLBACK');
       messageEnCasDecheque(context);
     } finally {
       setState(() {
         _isLoading = false;
       });
-      await conn.close();
     }
   }
 
@@ -178,6 +129,7 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
   @override
   Widget build(BuildContext context) {
     final BlocCompteur initialiseBloc = BlocProvider.of<BlocCompteur>(context);
+    final r = Responsive.ofContext(context);
     return WillPopScope(
       onWillPop: () async {
         if (!_isNavigating) {
@@ -191,8 +143,8 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
           child: SingleChildScrollView(
             child: Container(
               color: const Color.fromARGB(199, 252, 246, 229),
-              height: MediaQuery.of(context).size.height,
-              width: MediaQuery.of(context).size.width,
+              constraints: BoxConstraints(minHeight: r.height),
+              width: r.width,
               child: Padding(
                 padding: const EdgeInsets.only(
                   left: 35,
@@ -208,11 +160,11 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                       Padding(
                         padding: const EdgeInsets.only(top: 14.0),
                         child: SizedBox(
-                          height: MediaQuery.of(context).size.height * .22,
+                          height: r.h(0.22),
                           width: double.infinity,
                           child: Card(
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15.0),
+                              borderRadius: BorderRadius.circular(r.r(15)),
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: Container(
@@ -231,10 +183,10 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                       //Boite des informations
                       SizedBox(
                         width: double.infinity,
-                        height: 68,
+                        height: r.r(68, min: 56, max: 80),
                         child: Card(
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(1.0),
+                            borderRadius: BorderRadius.circular(r.r(1)),
                           ),
                           child: const Padding(
                             padding: EdgeInsets.all(8.0),
@@ -246,9 +198,10 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                     Text(
                                       "2% un ticket de 8.000 coûtera 8.160",
                                       style: TextStyle(
-                                          color: Colors.grey,
-                                          fontWeight: FontWeight.bold),
-                                    )
+                                        color: Colors.grey,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 Row(
@@ -256,11 +209,12 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                     Text(
                                       "2.5% un ticket de 8.000 coûtera 8.200",
                                       style: TextStyle(
-                                          color: Colors.grey,
-                                          fontWeight: FontWeight.bold),
-                                    )
+                                        color: Colors.grey,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ],
-                                )
+                                ),
                               ],
                             ),
                           ),
@@ -268,7 +222,6 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                       ),
                       // Choix des paiements
                       SizedBox(
-                        height: MediaQuery.of(context).size.height * .5,
                         width: double.infinity,
                         child: Card(
                           color: Colors.white70,
@@ -285,12 +238,13 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                     children: [
                                       Card(
                                         child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(8.0),
+                                          borderRadius: BorderRadius.circular(
+                                            r.r(8),
+                                          ),
                                           child: Image.asset(
                                             'assets/images/wave.png',
-                                            width: 70,
-                                            height: 60,
+                                            width: r.r(70, min: 58, max: 82),
+                                            height: r.r(60, min: 50, max: 70),
                                             fit: BoxFit.cover,
                                           ),
                                         ),
@@ -300,14 +254,16 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                         child: Text(
                                           "frais 2%",
                                           style: TextStyle(
-                                              fontWeight: FontWeight.bold),
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                                 onTap: () async {
-                                  var prixAvecPorcentage = widget.prixUnitaire +
+                                  var prixAvecPorcentage =
+                                      widget.prixUnitaire +
                                       (widget.prixUnitaire * (2 / 100)).toInt();
                                   showDialog(
                                     context: context,
@@ -315,7 +271,8 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                       return AlertDialog(
                                         title: const Text('Paiement par WAVE'),
                                         content: Text(
-                                            'Vous avez commandé ${widget.nombreDeTicket} ticket(s)\nmontant total à payer : ${prixAvecPorcentage * widget.nombreDeTicket} fcfa'),
+                                          'Vous avez commandé ${widget.nombreDeTicket} ticket(s)\nmontant total à payer : ${prixAvecPorcentage * widget.nombreDeTicket} fcfa',
+                                        ),
                                         actions: <Widget>[
                                           Row(
                                             mainAxisAlignment:
@@ -323,23 +280,28 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                             children: [
                                               TextButton(
                                                 onPressed: () {
-                                                  Navigator.popUntil(context,
-                                                      (route) => route.isFirst);
+                                                  Navigator.popUntil(
+                                                    context,
+                                                    (route) => route.isFirst,
+                                                  );
                                                 },
                                                 child: const Text('Annuler'),
                                               ),
                                               TextButton(
                                                 onPressed: () async {
                                                   await _ajouterTicketsMySQL();
-                                                  initialiseBloc
-                                                      .add(EventInitialise());
-                                                  Navigator.popUntil(context,
-                                                      (route) => route.isFirst);
+                                                  initialiseBloc.add(
+                                                    EventInitialise(),
+                                                  );
+                                                  Navigator.popUntil(
+                                                    context,
+                                                    (route) => route.isFirst,
+                                                  );
                                                 },
                                                 child: const Text('Valider'),
                                               ),
                                             ],
-                                          )
+                                          ),
                                         ],
                                       );
                                     },
@@ -357,12 +319,13 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                     children: [
                                       Card(
                                         child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(8.0),
+                                          borderRadius: BorderRadius.circular(
+                                            r.r(8),
+                                          ),
                                           child: Image.asset(
                                             'assets/images/mtn.png',
-                                            width: 70,
-                                            height: 60,
+                                            width: r.r(70, min: 58, max: 82),
+                                            height: r.r(60, min: 50, max: 70),
                                             fit: BoxFit.cover,
                                           ),
                                         ),
@@ -372,14 +335,16 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                         child: Text(
                                           "frais 2.5%",
                                           style: TextStyle(
-                                              fontWeight: FontWeight.bold),
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                                 onTap: () async {
-                                  var prixAvecPorcentage = widget.prixUnitaire +
+                                  var prixAvecPorcentage =
+                                      widget.prixUnitaire +
                                       (widget.prixUnitaire * (2.5 / 100))
                                           .toInt();
                                   showDialog(
@@ -388,7 +353,8 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                       return AlertDialog(
                                         title: const Text('Paiement par MTN'),
                                         content: Text(
-                                            'Vous avez commandé ${widget.nombreDeTicket} ticket(s)\nmontant total à payer : ${prixAvecPorcentage * widget.nombreDeTicket} fcfa'),
+                                          'Vous avez commandé ${widget.nombreDeTicket} ticket(s)\nmontant total à payer : ${prixAvecPorcentage * widget.nombreDeTicket} fcfa',
+                                        ),
                                         actions: <Widget>[
                                           Row(
                                             mainAxisAlignment:
@@ -396,23 +362,28 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                             children: [
                                               TextButton(
                                                 onPressed: () {
-                                                  Navigator.popUntil(context,
-                                                      (route) => route.isFirst);
+                                                  Navigator.popUntil(
+                                                    context,
+                                                    (route) => route.isFirst,
+                                                  );
                                                 },
                                                 child: const Text('Annuler'),
                                               ),
                                               TextButton(
                                                 onPressed: () async {
                                                   await _ajouterTicketsMySQL();
-                                                  initialiseBloc
-                                                      .add(EventInitialise());
-                                                  Navigator.popUntil(context,
-                                                      (route) => route.isFirst);
+                                                  initialiseBloc.add(
+                                                    EventInitialise(),
+                                                  );
+                                                  Navigator.popUntil(
+                                                    context,
+                                                    (route) => route.isFirst,
+                                                  );
                                                 },
                                                 child: const Text('Valider'),
                                               ),
                                             ],
-                                          )
+                                          ),
                                         ],
                                       );
                                     },
@@ -430,12 +401,13 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                     children: [
                                       Card(
                                         child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(8.0),
+                                          borderRadius: BorderRadius.circular(
+                                            r.r(8),
+                                          ),
                                           child: Image.asset(
                                             'assets/images/orange.png',
-                                            width: 70,
-                                            height: 60,
+                                            width: r.r(70, min: 58, max: 82),
+                                            height: r.r(60, min: 50, max: 70),
                                             fit: BoxFit.cover,
                                           ),
                                         ),
@@ -445,24 +417,28 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                         child: Text(
                                           "frais 2.5%",
                                           style: TextStyle(
-                                              fontWeight: FontWeight.bold),
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                                 onTap: () async {
-                                  var prixAvecPorcentage = widget.prixUnitaire +
+                                  var prixAvecPorcentage =
+                                      widget.prixUnitaire +
                                       (widget.prixUnitaire * (2.5 / 100))
                                           .toInt();
                                   showDialog(
                                     context: context,
                                     builder: (BuildContext context) {
                                       return AlertDialog(
-                                        title:
-                                            const Text('Paiement par Orange'),
+                                        title: const Text(
+                                          'Paiement par Orange',
+                                        ),
                                         content: Text(
-                                            'Vous avez commandé ${widget.nombreDeTicket} ticket(s)\nmontant total à payer : ${prixAvecPorcentage * widget.nombreDeTicket} fcfa'),
+                                          'Vous avez commandé ${widget.nombreDeTicket} ticket(s)\nmontant total à payer : ${prixAvecPorcentage * widget.nombreDeTicket} fcfa',
+                                        ),
                                         actions: <Widget>[
                                           Row(
                                             mainAxisAlignment:
@@ -470,23 +446,28 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                             children: [
                                               TextButton(
                                                 onPressed: () {
-                                                  Navigator.popUntil(context,
-                                                      (route) => route.isFirst);
+                                                  Navigator.popUntil(
+                                                    context,
+                                                    (route) => route.isFirst,
+                                                  );
                                                 },
                                                 child: const Text('Annuler'),
                                               ),
                                               TextButton(
                                                 onPressed: () async {
                                                   await _ajouterTicketsMySQL();
-                                                  initialiseBloc
-                                                      .add(EventInitialise());
-                                                  Navigator.popUntil(context,
-                                                      (route) => route.isFirst);
+                                                  initialiseBloc.add(
+                                                    EventInitialise(),
+                                                  );
+                                                  Navigator.popUntil(
+                                                    context,
+                                                    (route) => route.isFirst,
+                                                  );
                                                 },
                                                 child: const Text('Valider'),
                                               ),
                                             ],
-                                          )
+                                          ),
                                         ],
                                       );
                                     },
@@ -496,8 +477,12 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                               //MOOV
                               GestureDetector(
                                 child: Card(
-                                  shadowColor:
-                                      const Color.fromARGB(255, 12, 92, 196),
+                                  shadowColor: const Color.fromARGB(
+                                    255,
+                                    12,
+                                    92,
+                                    196,
+                                  ),
                                   elevation: 4,
                                   child: Row(
                                     mainAxisAlignment:
@@ -505,12 +490,13 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                     children: [
                                       Card(
                                         child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(8.0),
+                                          borderRadius: BorderRadius.circular(
+                                            r.r(8),
+                                          ),
                                           child: Image.asset(
                                             'assets/images/moov.png',
-                                            width: 70,
-                                            height: 60,
+                                            width: r.r(70, min: 58, max: 82),
+                                            height: r.r(60, min: 50, max: 70),
                                             fit: BoxFit.cover,
                                           ),
                                         ),
@@ -520,14 +506,16 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                         child: Text(
                                           "frais 2.5%",
                                           style: TextStyle(
-                                              fontWeight: FontWeight.bold),
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                                 onTap: () async {
-                                  var prixAvecPorcentage = widget.prixUnitaire +
+                                  var prixAvecPorcentage =
+                                      widget.prixUnitaire +
                                       (widget.prixUnitaire * (2.5 / 100))
                                           .toInt();
                                   showDialog(
@@ -536,7 +524,8 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                       return AlertDialog(
                                         title: const Text('Paiement par MooV'),
                                         content: Text(
-                                            'Vous avez commandé ${widget.nombreDeTicket} ticket(s)\nmontant total à payer : ${prixAvecPorcentage * widget.nombreDeTicket} fcfa'),
+                                          'Vous avez commandé ${widget.nombreDeTicket} ticket(s)\nmontant total à payer : ${prixAvecPorcentage * widget.nombreDeTicket} fcfa',
+                                        ),
                                         actions: <Widget>[
                                           Row(
                                             mainAxisAlignment:
@@ -544,23 +533,28 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                                             children: [
                                               TextButton(
                                                 onPressed: () {
-                                                  Navigator.popUntil(context,
-                                                      (route) => route.isFirst);
+                                                  Navigator.popUntil(
+                                                    context,
+                                                    (route) => route.isFirst,
+                                                  );
                                                 },
                                                 child: const Text('Annuler'),
                                               ),
                                               TextButton(
                                                 onPressed: () async {
                                                   await _ajouterTicketsMySQL();
-                                                  initialiseBloc
-                                                      .add(EventInitialise());
-                                                  Navigator.popUntil(context,
-                                                      (route) => route.isFirst);
+                                                  initialiseBloc.add(
+                                                    EventInitialise(),
+                                                  );
+                                                  Navigator.popUntil(
+                                                    context,
+                                                    (route) => route.isFirst,
+                                                  );
                                                 },
                                                 child: const Text('Valider'),
                                               ),
                                             ],
-                                          )
+                                          ),
                                         ],
                                       );
                                     },
@@ -572,9 +566,7 @@ class _ChoixPaiement2State extends State<ChoixPaiement2> {
                         ),
                       ),
                       if (_isLoading)
-                        const Center(
-                          child: CircularProgressIndicator(),
-                        ),
+                        const Center(child: CircularProgressIndicator()),
                     ],
                   ),
                 ),

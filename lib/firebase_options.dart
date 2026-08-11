@@ -33,7 +33,10 @@ class DefaultFirebaseOptions {
           'you can reconfigure this by running the FlutterFire CLI again.',
         );
       case TargetPlatform.windows:
-        return windows;
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for windows - '
+          'you can reconfigure this by running the FlutterFire CLI again.',
+        );
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -47,32 +50,20 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDTtjEN24HL0wIFHL0-zHtPPNssb8two6Y',
-    appId: '1:507287568722:android:465cdca15c242f5f3dfa8b',
-    messagingSenderId: '507287568722',
-    projectId: 'application-mobile-mvst',
-    databaseURL: 'https://application-mobile-mvst-default-rtdb.europe-west1.firebasedatabase.app',
-    storageBucket: 'application-mobile-mvst.appspot.com',
+    apiKey: 'AIzaSyACJ4Pcvpyo3UV7Kd05vuA7YqlbpQPb6RA',
+    appId: '1:322037753000:android:dadd4dbd5f727912f6ce9d',
+    messagingSenderId: '322037753000',
+    projectId: 'app-etv',
+    databaseURL: 'https://app-etv-default-rtdb.europe-west1.firebasedatabase.app',
+    storageBucket: 'app-etv.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBGIdevmYkbBzPJ7ozu1t0r0EROKjb5TA0',
-    appId: '1:507287568722:ios:16bf839481daf7d53dfa8b',
-    messagingSenderId: '507287568722',
-    projectId: 'application-mobile-mvst',
-    databaseURL: 'https://application-mobile-mvst-default-rtdb.europe-west1.firebasedatabase.app',
-    storageBucket: 'application-mobile-mvst.appspot.com',
-    iosBundleId: 'com.example.etv',
-  );
-
-  static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyDAP-gbuigCvWvbHEMEi0KxtERbuz2VbqY',
-    appId: '1:507287568722:web:b379458433a358093dfa8b',
-    messagingSenderId: '507287568722',
-    projectId: 'application-mobile-mvst',
-    authDomain: 'application-mobile-mvst.firebaseapp.com',
-    databaseURL: 'https://application-mobile-mvst-default-rtdb.europe-west1.firebasedatabase.app',
-    storageBucket: 'application-mobile-mvst.appspot.com',
-    measurementId: 'G-LPFW719JLW',
+    apiKey: 'AIzaSyDRJHI8wYf4oE1vRS7VBobVGAGy4POAUB4',
+    appId: '1:322037753000:ios:0442a63b2defd5ccf6ce9d',
+    messagingSenderId: '322037753000',
+    projectId: 'app-etv',
+    databaseURL: 'https://app-etv-default-rtdb.europe-west1.firebasedatabase.app',
+    storageBucket: 'app-etv.firebasestorage.app',
+    iosBundleId: 'com.app.etv',
   );
 }

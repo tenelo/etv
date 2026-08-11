@@ -1,5 +1,5 @@
-import 'package:etv/config/config.dart';
 import 'package:flutter/material.dart';
+import 'package:etv/config/config.dart';
 
 class ConditionsDUtilisation extends StatelessWidget {
   const ConditionsDUtilisation({
@@ -42,19 +42,19 @@ class ConditionsDUtilisation extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       TextSpan(text: """
-\n\nLa prestation fournie dans le cadre de l’application « Tickets MVST» s’adresse aux personnes souhaitant effectuer un déplacement urbain en véhicule motorisé ; elle consiste précisément à mettre à leur disposition une application de réservation et paiement de titre de transport valides pour les compagnies ivoirienne MVST et AHT. 
-Les présentes conditions générales ont pour objet de définir les conditions d’utilisation de l’application et les conditions de réalisation de la prestation, acceptées par le client et les prestataires MVST et AHT."""),
+\n\nLa prestation fournie dans le cadre de l’application « TICKETS ETV» s’adresse aux personnes souhaitant effectuer un déplacement urbain en véhicule motorisé ; elle consiste précisément à mettre à leur disposition une application de réservation et paiement de titre de transport valides pour les compagnies ivoirienne ETV. 
+Les présentes conditions générales ont pour objet de définir les conditions d’utilisation de l’application et les conditions de réalisation de la prestation, acceptées par le client et les prestataires ETV."""),
                       TextSpan(
                         text: "\n\nArticle 2 : Définitions",
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       TextSpan(text: """
-\n\n« Application » désigne l’application mobile «Tickets MVST», éditée par la société ivoirienne NEKS-TECHNOLOGY pour le compte des compagnies de transport MVST et AHT et installée sur le téléphone mobile du client, à l’initiative de ce dernier.
+\n\n« Application » désigne l’application mobile «TICKETS ETV», éditée par la société ivoirienne NEKS-TECHNOLOGY pour le compte des compagnies de transport ETV et installée sur le téléphone mobile du client, à l’initiative de ce dernier.
 « Chauffeur » désigne le conducteur du véhicule réalisant effectivement le trajet commandé par le Client.
                       
-« Client » désigne toute personne utilisant l’application afin de réserver et payer un titre de transport valide pour les compagnies MVST et AHT pour un trajet déterminé.
+« Client » désigne toute personne utilisant l’application afin de réserver et payer un titre de transport valide pour les compagnies ETV et AHT pour un trajet déterminé.
                       
-« Client Entreprises » désigne tout client qui a souscrit à l’offre MVST Ticket Mobile Entreprises.
+« Client Entreprises » désigne tout client qui a souscrit à l’offre ETV Ticket Mobile Entreprises.
                       
 « Commande » désigne toute réservation et paiement de ticket effectuée et validée par le Client à partir de l’application mobile selon les conditions définies à l’Article 7. Une commande pouvant être soit une commande immédiate, soit une commande à l’avance.
                       
@@ -64,7 +64,7 @@ Les présentes conditions générales ont pour objet de définir les conditions 
                       
 « Conditions Générales » désigne les conditions d’utilisation de l’application et de réalisation de la prestation qui doivent obligatoirement être acceptées par le client avant toute reservation de ticket.
                       
-« Prestataire » désigne les compagnies de transport, opérant sous le nom commercial de "MVST" et "AHT" dont le siège social se situe à Abidjan (Commune de Marcory), immeuble ITRAP-CI , représentée par son Président dûment habilité
+« Prestataire » désigne les compagnies de transport, opérant sous le nom commercial de "ETV" et "AHT" dont le siège social se situe à Abidjan (Commune de Marcory), immeuble ITRAP-CI , représentée par son Président dûment habilité
                       
 « Prestation » désigne la prestation de services fournie par le Prestataire et consistant à transporter le client depuis la gare de départ spécifiée lors de la réservation jusqu'à la gare de destination dans la ville indiquée par le client lors de la réservation de ticket pour le trajet.
                       
@@ -87,13 +87,13 @@ La création du compte client ne pourra être validée qu’à la suite de l’a
 \n\nPour utiliser l’Application, le Client doit être capable juridiquement de contracter et utiliser l’Application conformément aux présentes Conditions Générales.
 Pour accéder à l’Application, le Client doit s’identifier par un identifiant et un mot de passe. Toute Commande par l’intermédiaire de l’identifiant et du mot de passe du Client est réputée faite par lui. En conséquence, le prix de toute Commande émanant de son compte client sera facturé ou débité du compte correspondant.
 Le Client s’engage à utiliser l’Application à la manière d’un bon père de famille.
-En cas de problème technique relatif au fonctionnement de l’Application, le Client peut solliciter l’assistance technique par voie électronique (à l’adresse électronique suivante : serviceclient@MVSTci.net)."""),
+En cas de problème technique relatif au fonctionnement de l’Application, le Client peut solliciter l’assistance technique par voie électronique (à l’adresse électronique suivante : serviceclient@etvci.net)."""),
                       TextSpan(
                         text: "\n\nArticle 5 : Résiliation de l’inscription",
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       TextSpan(text: """
-\n\nLe Client peut résilier à tout moment son compte client et supprimer l’Application de son téléphone mobile, sur simple demande à l’adresse électronique suivante : serviceclient@MVSTci.net).
+\n\nLe Client peut résilier à tout moment son compte client et supprimer l’Application de son téléphone mobile, sur simple demande à l’adresse électronique suivante : serviceclient@etvci.net).
 Le Prestataire peut résilier l’inscription du Client sans préavis en cas de non-respect par le Client de ses obligations, en cas de compte bancaire non provisionné et en sus, dès lors que le Client aura annulé sa Commande à trois reprises dans la même semaine."""),
                       TextSpan(
                         text:
