@@ -2,9 +2,8 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:etv/mes_services/mesFonctions.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
 import 'package:badges/badges.dart' as badges;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,9 +11,17 @@ import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/bloc/state.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
+import 'package:etv/mes_services/auth_service.dart';
 import 'package:etv/models/models.dart';
 import 'package:etv/screens/listeTicketAvantpaiement.dart';
+import 'package:etv/services/api_client.dart';
+import 'package:etv/services/token_storage.dart';
+
+// ── Couleurs standard ──────────────────────────────
+const Color _couleurDispo = Color.fromARGB(226, 10, 41, 66);
+const Color _couleurPrise = Color.fromARGB(255, 182, 214, 251);
+const Color _couleurMaPlace = Color.fromARGB(255, 6, 68, 240);
+const Color _couleurVendu = Color.fromARGB(255, 198, 197, 197);
 
 class ChoixPlaces extends StatefulWidget {
   const ChoixPlaces({
@@ -32,6 +39,7 @@ class ChoixPlaces extends StatefulWidget {
     required this.heure,
     required this.prixDuBillet,
     required this.typeVoyage,
+    this.documentId,
   });
   final String idDate;
   final String id;
@@ -46,12 +54,19 @@ class ChoixPlaces extends StatefulWidget {
   final String destination;
   final int prixDuBillet;
   final String typeVoyage;
+  final String? documentId;
   @override
   State<ChoixPlaces> createState() => _ChoixPlacesState();
 }
 
 class _ChoixPlacesState extends State<ChoixPlaces> {
-  int _seconds = 60;
+  // documentId resolu (recu de commande.dart) ou reconstruit en repli.
+  String get _documentId =>
+      (widget.documentId != null && widget.documentId!.isNotEmpty)
+      ? widget.documentId!
+      : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h';
+
+  int _seconds = 90;
   late Timer _timer;
   bool _isLoading = true;
   late io.Socket socket;
@@ -61,6 +76,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
       {}; // confirmées par le serveur (= mes places)
   final Set<int> _loadingSeats = {}; // en attente de réponse serveur
   Set<int> _occupiedSeats = {}; // occupées par d'autres voyageurs
+  Set<int> _mesPlacesAchetees = {}; // mes places déjà achetées (Tickets à moi)
 
   @override
   void initState() {
@@ -71,31 +87,25 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
 
   @override
   void dispose() {
-    if (_selectedSeats.isNotEmpty) {
-      if (socket.connected) {
-        socket.emit('liberer_places', {
-          'depart': widget.depart,
-          'destination': widget.destination,
-          'date': widget.idDate,
-          'heure': widget.heure,
-          'numerosDePlace': _selectedSeats.toList(),
-        });
-      } else {
-        http.post(
-          Uri.parse('$kBaseUrl/process_places_temporaires.php'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode({
-            'documentId':
-                '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h',
-            'places': _selectedSeats.toList(),
-          }),
-        );
-      }
+    if (_selectedSeats.isNotEmpty && socket.connected) {
+      socket.emit('liberer_places', {
+        'depart': widget.depart,
+        'destination': widget.destination,
+        'date': widget.idDate,
+        'heure': widget.heure,
+        'documentId': _documentId,
+        'numerosDePlace': _selectedSeats.toList(),
+      });
     }
+    // Si le socket est deja deconnecte a ce stade, le serveur a deja
+    // libere les places via gererDeconnexion au moment de la
+    // deconnexion (voir etv-socket/handlers/places.js) — plus besoin
+    // d'appel de secours ici.
     socket.off('place_prise');
     socket.off('place_liberee');
     socket.off('place_confirmee');
     socket.off('place_echec');
+    socket.off('liberation_echec');
     socket.off('connect');
     socket.offAny();
     socket.disconnect();
@@ -113,6 +123,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
         'destination': widget.destination,
         'date': widget.idDate,
         'heure': widget.heure,
+        'documentId': _documentId,
         'numerosDePlace': _selectedSeats.toList(),
       });
     }
@@ -120,6 +131,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
     socket.off('place_liberee');
     socket.off('place_confirmee');
     socket.off('place_echec');
+    socket.off('liberation_echec');
     socket.offAny();
     socket.disconnect();
   }
@@ -143,27 +155,33 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
 
   Future<void> _chargerPlacesEtConnecterSocket() async {
     await _chargerPlacesViaHttp();
-    if (mounted) _connecterSocket();
+    if (mounted) await _connecterSocket();
   }
 
   Future<void> _chargerPlacesViaHttp() async {
     try {
-      final documentId =
-          '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h';
-      final response = await http
-          .post(
-            Uri.parse('$kBaseUrl/placesAssises.php'),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode({'documentId': documentId}),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.post(
+        'placesAssises.php',
+        body: {
+          'documentId': _documentId,
+          'idUtilisateur': AuthService.getUid(),
+        },
+        timeout: const Duration(seconds: 10),
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
+        final List<dynamic> placesData = data['places'] ?? [];
         if (mounted) {
           setState(() {
-            _occupiedSeats = Set<int>.from(
-              (data['places'] ?? []).map((p) => p['place'] as int),
+            _mesPlacesAchetees = Set<int>.from(
+              placesData
+                  .where((p) => p['estAMoi'] == true)
+                  .map((p) => p['place'] as int),
             );
+            _occupiedSeats =
+                Set<int>.from(placesData.map((p) => p['place'] as int))
+                  ..removeAll(_selectedSeats)
+                  ..removeAll(_mesPlacesAchetees);
             _isLoading = false;
           });
         }
@@ -175,27 +193,33 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
     }
   }
 
-  void _connecterSocket() {
+  Future<void> _connecterSocket() async {
+    final token = await TokenStorage.getToken();
+    if (!mounted) return;
     socket = io.io(
       kBaseUrl,
       io.OptionBuilder()
           .setTransports(['websocket', 'polling'])
+          .setQuery({'token': token ?? ''})
           .disableAutoConnect()
           .build(),
     );
-
-    socket.onConnect((_) {
+    // CREATION DU DEPART
+    void rejoindreLaRoom() {
       if (!mounted) return;
       socket.emit('rejoindre_room', {
         'depart': widget.depart,
         'destination': widget.destination,
         'date': widget.idDate,
         'heure': widget.heure,
+        'documentId': _documentId,
         'mois': widget.mois,
         'moisAnnee': widget.moisAnnee,
         'annee': widget.annee,
       });
-    });
+    }
+
+    socket.onConnect((_) => rejoindreLaRoom());
 
     socket.onConnectError((err) {});
     socket.onError((err) {});
@@ -207,10 +231,15 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
         'destination': widget.destination,
         'date': widget.idDate,
         'heure': widget.heure,
+        'documentId': _documentId,
         'mois': widget.mois,
         'moisAnnee': widget.moisAnnee,
         'annee': widget.annee,
       });
+      // Resynchronise l'etat complet des places : pendant la coupure,
+      // d'autres clients ont pu prendre ou liberer des sieges sans que
+      // ce client le sache (aucun evenement temps reel recu hors ligne).
+      _chargerPlacesViaHttp();
     });
 
     // ── Mises à jour temps réel des autres voyageurs ──────────────────────────
@@ -255,22 +284,28 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
       showAlertDialog(context);
     });
 
+    socket.on('liberation_echec', (data) {
+      if (!mounted) return;
+      final places = Set<int>.from(
+        (data['numerosDePlace'] ?? []).map((p) => p as int),
+      );
+      setState(() {
+        _selectedSeats.addAll(places);
+        _occupiedSeats.removeAll(places);
+        _loadingSeats.removeAll(places);
+      });
+      showAlertDialogLiberationEchec(context);
+    });
+
     socket.onDisconnect((_) {});
 
     socket.connect();
-
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
-      socket.emit('rejoindre_room', {
-        'depart': widget.depart,
-        'destination': widget.destination,
-        'date': widget.idDate,
-        'heure': widget.heure,
-        'mois': widget.mois,
-        'moisAnnee': widget.moisAnnee,
-        'annee': widget.annee,
-      });
-    });
+    // Filet : si le socket est deja connecte a ce stade (cas ou onConnect
+    // ne se redeclenche pas), on rejoint la room explicitement. Le serveur
+    // gere les rejoins multiples sans probleme.
+    if (socket.connected) {
+      rejoindreLaRoom();
+    }
   }
 
   // ── Logique de sélection centralisée ─────────────────────────────────────────
@@ -288,6 +323,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
         'destination': widget.destination,
         'date': widget.idDate,
         'heure': widget.heure,
+        'documentId': _documentId,
         'numerosDePlace': [numero],
       });
       BlocProvider.of<BlocCompteur>(context).add(EventDecrement());
@@ -299,11 +335,24 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
         'destination': widget.destination,
         'date': widget.idDate,
         'heure': widget.heure,
+        'documentId': _documentId,
         'mois': widget.mois,
         'moisAnnee': widget.moisAnnee,
         'annee': widget.annee,
         'numeroDePlace': numero,
         'typeVoyage': widget.typeVoyage,
+      });
+      // Filet de sécurité : si aucune réponse serveur (place_confirmee /
+      // place_echec / liberation_echec) n'arrive dans ce délai — cas d'une
+      // déconnexion survenant juste après cet emit, où la réponse ne peut
+      // plus jamais nous parvenir — on débloque le siège localement pour
+      // qu'il redevienne tapable. En fonctionnement normal, la réponse
+      // arrive bien avant ce délai et ce timer ne fait rien.
+      Future.delayed(const Duration(seconds: 15), () {
+        if (!mounted) return;
+        if (_loadingSeats.contains(numero)) {
+          setState(() => _loadingSeats.remove(numero));
+        }
       });
     }
   }
@@ -330,6 +379,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
             destination: widget.destination,
             prixDuTicket: widget.prixDuBillet,
             typeVoyage: widget.typeVoyage,
+            documentId: _documentId,
           ),
         ),
       );
@@ -356,7 +406,9 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
     return Places(
       key: ValueKey(numero),
       numero: numero,
-      isSelected: _selectedSeats.contains(numero),
+      isSelected:
+          _selectedSeats.contains(numero) ||
+          _mesPlacesAchetees.contains(numero),
       isLoading: _loadingSeats.contains(numero),
       isOccupied: _occupiedSeats.contains(numero),
       onTap: () => _onSeatTap(numero),
@@ -368,11 +420,12 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
+    final largeurEcran = MediaQuery.of(context).size.width;
+    final hauteurEcran = MediaQuery.of(context).size.height;
     return Scaffold(
       backgroundColor: c.homeBackground,
       appBar: AppBar(
-        toolbarHeight: r.h(0.06),
+        toolbarHeight: hauteurEcran * 0.06,
         iconTheme: IconThemeData(color: c.homeAccent),
         title: Center(
           child: Text(
@@ -380,7 +433,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
             style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w500,
-              fontSize: r.sp(15, min: 12, max: 18),
+              fontSize: largeurEcran * 0.040,
             ),
           ),
         ),
@@ -388,14 +441,14 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
         backgroundColor: c.authButtonDisabled,
         actions: [
           Padding(
-            padding: EdgeInsets.only(right: r.w(0.02)),
+            padding: EdgeInsets.only(right: largeurEcran * 0.02),
             child: Center(
               child: Text(
                 '$_seconds s',
                 style: TextStyle(
                   color: _seconds <= 10 ? Colors.red : c.homeAccent,
                   fontWeight: FontWeight.bold,
-                  fontSize: r.sp(15, min: 12, max: 18),
+                  fontSize: largeurEcran * 0.040,
                 ),
               ),
             ),
@@ -438,19 +491,20 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
               color: const Color.fromARGB(69, 191, 217, 248),
               child: Center(
                 child: SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: r.h(0.85).clamp(600.0, 900.0),
-                    ),
-                    child: SizedBox(
-                      width: r.w(0.76).clamp(295.0, 500.0),
-                      child: Padding(
+                  child: SizedBox(
+                    height: petitEcran
+                        ? hauteurEcran * 0.90
+                        : hauteurEcran * 0.85,
+                    width: petitEcran
+                        ? largeurEcran * 0.82
+                        : largeurEcran * 0.76,
+                    child: Padding(
                       padding: const EdgeInsets.all(4.0),
                       child: Container(
                         decoration: BoxDecoration(
                           border: Border.all(color: Config.colors.jauneBlanc),
-                          borderRadius: BorderRadius.all(
-                            Radius.circular(r.r(50, min: 38, max: 60)),
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(50),
                           ),
                           color: const Color.fromARGB(168, 191, 217, 248),
                         ),
@@ -461,12 +515,12 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  _placeReservee(61),
-                                  _placeReservee(60),
-                                  _placeReservee(59),
-                                  _placeReservee(58),
-                                  _placeReservee(57),
-                                  _placeReservee(56),
+                                  _place(61),
+                                  _place(60),
+                                  _place(59),
+                                  _place(58),
+                                  _place(57),
+                                  _place(56),
                                 ],
                               ),
                               Row(
@@ -499,7 +553,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                                       ),
                                     ],
                                   ),
-                                  SizedBox(width: r.w(0.09)),
+                                  SizedBox(width: largeurEcran * 0.09),
                                   Column(
                                     children: [
                                       Row(
@@ -581,7 +635,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                                       ),
                                       Row(
                                         children: [
-                                          SizedBox(width: r.w(0.155)),
+                                          SizedBox(width: largeurEcran * 0.155),
                                           PlacesChauffeur(),
                                         ],
                                       ),
@@ -597,12 +651,12 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                                         CrossAxisAlignment.start,
                                     children: [porte()],
                                   ),
-                                  SizedBox(width: r.w(0.385)),
+                                  SizedBox(width: largeurEcran * 0.385),
                                   Column(
                                     children: [
                                       Container(
-                                        height: r.w(0.10),
-                                        width: r.w(0.13),
+                                        height: largeurEcran * 0.10,
+                                        width: largeurEcran * 0.13,
                                         decoration: const BoxDecoration(
                                           image: DecorationImage(
                                             image: AssetImage(
@@ -625,7 +679,6 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                 ),
               ),
             ),
-          ),
       floatingActionButton: BlocSelector<BlocCompteur, CompteurState, int>(
         selector: (state) => state.tickets,
         builder: (context, ticketCount) {
@@ -648,7 +701,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                 'Valider',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: r.sp(13, min: 11, max: 16),
+                  fontSize: largeurEcran * 0.035,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -676,21 +729,20 @@ class Places extends StatelessWidget {
   final bool isOccupied;
   final VoidCallback onTap;
 
-  static const Color _couleurDispo = Color.fromARGB(226, 10, 41, 66);
-  static const Color _couleurPrise = Color.fromARGB(255, 182, 214, 251);
-
   @override
   Widget build(BuildContext context) {
-    final r = Responsive.ofContext(context);
-    final Color couleurSiege = (isSelected || isOccupied)
+    final w = MediaQuery.of(context).size.width;
+    final Color couleurSiege = isSelected
+        ? _couleurMaPlace
+        : isOccupied
         ? _couleurPrise
         : _couleurDispo;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: EdgeInsets.all(r.r(1.0, min: 0.5, max: 1.2)),
-        padding: EdgeInsets.all(r.r(0.8, min: 0.5, max: 1.0)),
+        margin: EdgeInsets.all(petitEcran ? 0.5 : 1.0),
+        padding: EdgeInsets.all(petitEcran ? 0.5 : 0.8),
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -700,11 +752,11 @@ class Places extends StatelessWidget {
               Card(
                 color: couleurSiege,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(r.r(8, min: 6, max: 10)),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: SizedBox(
-                  height: r.w(0.092),
-                  width: r.w(0.092),
+                  height: w * 0.092,
+                  width: w * 0.092,
                   child: Center(
                     child: Text(
                       numero.toString(),
@@ -721,9 +773,9 @@ class Places extends StatelessWidget {
               child: Card(
                 color: const Color.fromARGB(255, 182, 214, 251),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: SizedBox(height: r.w(0.053), width: r.w(0.014)),
+                child: SizedBox(height: w * 0.053, width: w * 0.014),
               ),
             ),
             Positioned(
@@ -731,9 +783,9 @@ class Places extends StatelessWidget {
               child: Card(
                 color: const Color.fromARGB(255, 182, 214, 251),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: SizedBox(height: r.w(0.053), width: r.w(0.014)),
+                child: SizedBox(height: w * 0.053, width: w * 0.014),
               ),
             ),
             Positioned(
@@ -741,9 +793,9 @@ class Places extends StatelessWidget {
               child: Card(
                 color: const Color.fromARGB(255, 182, 214, 251),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: SizedBox(height: r.w(0.016), width: r.w(0.067)),
+                child: SizedBox(height: w * 0.016, width: w * 0.067),
               ),
             ),
           ],
@@ -773,29 +825,48 @@ void showAlertDialog(BuildContext context) {
   );
 }
 
+void showAlertDialogLiberationEchec(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (BuildContext context) {
+      return AlertDialog(
+        title: const Text('Libération échouée'),
+        content: const Text(
+          'La désélection de la place n\'a pas pu être confirmée par le serveur. Elle reste réservée à votre nom — réessayez si besoin.',
+        ),
+        actions: [
+          TextButton(
+            child: const Text('OK'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 // ignore: must_be_immutable
 class PlacesReservees extends StatelessWidget {
   PlacesReservees({super.key, required this.numero});
   final int numero;
-  Color couleurSelection = const Color.fromARGB(166, 249, 195, 115);
 
   @override
   Widget build(BuildContext context) {
-    final r = Responsive.ofContext(context);
+    final w = MediaQuery.of(context).size.width;
     return Container(
-      margin: EdgeInsets.all(r.r(1.0, min: 0.5, max: 1.2)),
-      padding: EdgeInsets.all(r.r(0.8, min: 0.5, max: 1.0)),
+      margin: EdgeInsets.all(petitEcran ? 0.5 : 1.0),
+      padding: EdgeInsets.all(petitEcran ? 0.5 : 0.8),
       child: Stack(
         alignment: Alignment.center,
         children: [
           Card(
-            color: couleurSelection,
+            color: _couleurVendu,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(r.r(8, min: 6, max: 10)),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: SizedBox(
-              height: r.w(0.092),
-              width: r.w(0.092),
+              height: w * 0.092,
+              width: w * 0.092,
               child: Center(
                 child: Text(
                   numero.toString(),
@@ -812,9 +883,9 @@ class PlacesReservees extends StatelessWidget {
             child: Card(
               color: const Color.fromARGB(255, 182, 214, 251),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: SizedBox(height: r.w(0.053), width: r.w(0.014)),
+              child: SizedBox(height: w * 0.053, width: w * 0.014),
             ),
           ),
           Positioned(
@@ -822,9 +893,9 @@ class PlacesReservees extends StatelessWidget {
             child: Card(
               color: const Color.fromARGB(255, 182, 214, 251),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: SizedBox(height: r.w(0.053), width: r.w(0.014)),
+              child: SizedBox(height: w * 0.053, width: w * 0.014),
             ),
           ),
           Positioned(
@@ -832,9 +903,9 @@ class PlacesReservees extends StatelessWidget {
             child: Card(
               color: const Color.fromARGB(255, 182, 214, 251),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: SizedBox(height: r.w(0.016), width: r.w(0.067)),
+              child: SizedBox(height: w * 0.016, width: w * 0.067),
             ),
           ),
         ],
@@ -849,7 +920,7 @@ class PlacesChauffeur extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = Responsive.ofContext(context);
+    final w = MediaQuery.of(context).size.width;
     return Container(
       margin: const EdgeInsets.all(0.5),
       padding: const EdgeInsets.all(0.8),
@@ -859,11 +930,11 @@ class PlacesChauffeur extends StatelessWidget {
           Card(
             color: Config.colors.vertB,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(r.r(8, min: 6, max: 10)),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: SizedBox(
-              height: r.w(0.092),
-              width: r.w(0.092),
+              height: w * 0.092,
+              width: w * 0.092,
               child: const Center(
                 child: Text(
                   "",
@@ -880,9 +951,9 @@ class PlacesChauffeur extends StatelessWidget {
             child: Card(
               color: const Color.fromARGB(255, 182, 214, 251),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: SizedBox(height: r.w(0.053), width: r.w(0.014)),
+              child: SizedBox(height: w * 0.053, width: w * 0.014),
             ),
           ),
           Positioned(
@@ -890,9 +961,9 @@ class PlacesChauffeur extends StatelessWidget {
             child: Card(
               color: const Color.fromARGB(255, 182, 214, 251),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: SizedBox(height: r.w(0.053), width: r.w(0.014)),
+              child: SizedBox(height: w * 0.053, width: w * 0.014),
             ),
           ),
           Positioned(
@@ -900,9 +971,9 @@ class PlacesChauffeur extends StatelessWidget {
             child: Card(
               color: const Color.fromARGB(255, 182, 214, 251),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(r.r(14, min: 11, max: 17)),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: SizedBox(height: r.w(0.016), width: r.w(0.067)),
+              child: SizedBox(height: w * 0.016, width: w * 0.067),
             ),
           ),
         ],

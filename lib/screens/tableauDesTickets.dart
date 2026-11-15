@@ -1,12 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/screens/detailsTickets.dart';
+import 'package:etv/services/api_client.dart';
 
 class TableauDeTickets extends StatefulWidget {
   const TableauDeTickets({Key? key, required this.idUtilisateur})
@@ -52,17 +51,15 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
 
   Future<void> _chargerPage(int offset) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$kBaseUrl/recuperation_mes_tickets_tableau.php'),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode({
-              "idUtilisateur": widget.idUtilisateur,
-              "offset": offset,
-              "limit": 150,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.post(
+        'recuperation_mes_tickets_tableau.php',
+        body: {
+          "idUtilisateur": widget.idUtilisateur,
+          "offset": offset,
+          "limit": 150,
+        },
+        timeout: const Duration(seconds: 10),
+      );
 
       if (!mounted) return;
 
@@ -122,7 +119,7 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
+    final double w = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: c.homeBackground,
@@ -136,7 +133,7 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
                     controller: _rechercheParDate,
                     hint: 'Recherche par date',
                     icon: Icons.calendar_today_outlined,
-                    r: r,
+                    w: w,
                   ),
                 ),
                 Expanded(
@@ -144,7 +141,7 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
                     controller: _rechercheParDestination,
                     hint: 'Par destination',
                     icon: Icons.location_on_outlined,
-                    r: r,
+                    w: w,
                   ),
                 ),
               ],
@@ -172,7 +169,7 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
                             style: TextStyle(
                               color: c.homeTextPrimary,
                               fontWeight: FontWeight.bold,
-                              fontSize: r.sp(15, min: 12, max: 18),
+                              fontSize: w * 0.041,
                             ),
                           ),
                         ],
@@ -190,11 +187,11 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
                               headingTextStyle: TextStyle(
                                 color: c.homeButtonPrimary,
                                 fontWeight: FontWeight.bold,
-                                fontSize: r.sp(12, min: 10, max: 14),
+                                fontSize: w * 0.033,
                               ),
                               dataTextStyle: TextStyle(
                                 color: c.homeTextPrimary,
-                                fontSize: r.sp(12, min: 10, max: 14),
+                                fontSize: w * 0.033,
                               ),
                             ),
                           ),
@@ -205,7 +202,7 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
                               style: TextStyle(
                                 color: c.homeButtonPrimary,
                                 fontWeight: FontWeight.bold,
-                                fontSize: r.sp(14, min: 11, max: 17),
+                                fontSize: w * 0.038,
                               ),
                             ),
                             horizontalMargin: 10,
@@ -290,7 +287,7 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
     required TextEditingController controller,
     required String hint,
     required IconData icon,
-    required Responsive r,
+    required double w,
   }) {
     return Padding(
       padding: const EdgeInsets.only(
@@ -302,15 +299,12 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
       child: TextField(
         controller: controller,
         onChanged: (_) => _filtrer(),
-        style: TextStyle(
-          fontSize: r.sp(12, min: 10, max: 14),
-          fontWeight: FontWeight.bold,
-        ),
+        style: TextStyle(fontSize: w * 0.031, fontWeight: FontWeight.bold),
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: TextStyle(
             color: Config.colors.homeTextPrimary.withValues(alpha: 0.4),
-            fontSize: r.sp(12, min: 10, max: 14),
+            fontSize: w * 0.031,
             fontWeight: FontWeight.w500,
           ),
           prefixIcon: Icon(
@@ -324,7 +318,7 @@ class _TableauDeTicketsState extends State<TableauDeTickets> {
             horizontal: 2,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(r.r(12, min: 9, max: 15)),
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
           ),
         ),

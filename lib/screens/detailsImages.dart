@@ -1,7 +1,7 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 
 class DetailsImages extends StatefulWidget {
   const DetailsImages({
@@ -32,7 +32,7 @@ class _DetailsImagesState extends State<DetailsImages> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
+    final double sw = MediaQuery.of(context).size.width;
     final double bottomPad = MediaQuery.of(context).padding.bottom;
     final double topPad = MediaQuery.of(context).padding.top;
 
@@ -40,7 +40,7 @@ class _DetailsImagesState extends State<DetailsImages> {
         widget.imageUrl != null && widget.imageUrl!.isNotEmpty;
 
     if (!hasImage) {
-      return _buildInfoPage(c, r, bottomPad, topPad);
+      return _buildInfoPage(c, sw, bottomPad, topPad);
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -57,29 +57,25 @@ class _DetailsImagesState extends State<DetailsImages> {
               child: InteractiveViewer(
                 minScale: 1.0,
                 maxScale: 5.0,
-                child: Image.network(
-                  widget.imageUrl!,
+                child: CachedNetworkImage(
+                  imageUrl: widget.imageUrl!,
                   fit: BoxFit.contain,
                   alignment: const Alignment(0, -0.4),
                   width: double.infinity,
                   height: double.infinity,
-                  loadingBuilder: (context, child, progress) {
-                    if (progress == null) return child;
+                  progressIndicatorBuilder: (context, url, progress) {
                     return Container(
                       color: Colors.black,
                       child: Center(
                         child: CircularProgressIndicator(
-                          value: progress.expectedTotalBytes != null
-                              ? progress.cumulativeBytesLoaded /
-                                    progress.expectedTotalBytes!
-                              : null,
+                          value: progress.progress,
                           color: c.homeButtonPrimary,
                           strokeWidth: 2,
                         ),
                       ),
                     );
                   },
-                  errorBuilder: (context, error, stack) => Container(
+                  errorWidget: (context, url, error) => Container(
                     color: Colors.black,
                     child: const Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -160,12 +156,12 @@ class _DetailsImagesState extends State<DetailsImages> {
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: r.w(0.06)),
+                        padding: EdgeInsets.symmetric(horizontal: sw * 0.06),
                         child: Text(
                           widget.titre,
                           style: TextStyle(
                             fontFamily: 'Lobster',
-                            fontSize: r.sp(22.5),
+                            fontSize: sw * 0.060,
                             color: c.homeButtonPrimary,
                             height: 1.2,
                           ),
@@ -175,16 +171,16 @@ class _DetailsImagesState extends State<DetailsImages> {
                       Divider(
                         height: 1,
                         thickness: 0.8,
-                        indent: r.w(0.06),
-                        endIndent: r.w(0.06),
+                        indent: sw * 0.06,
+                        endIndent: sw * 0.06,
                         color: c.homeTextPrimary.withValues(alpha: 0.10),
                       ),
                       const SizedBox(height: 16),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
-                          r.w(0.06),
+                          sw * 0.06,
                           0,
-                          r.w(0.06),
+                          sw * 0.06,
                           bottomPad + 32,
                         ),
                         child: Text(
@@ -192,7 +188,7 @@ class _DetailsImagesState extends State<DetailsImages> {
                           textAlign: TextAlign.justify,
                           style: TextStyle(
                             fontFamily: 'PlayfairDisplay',
-                            fontSize: r.sp(15),
+                            fontSize: sw * 0.040,
                             height: 1.65,
                           ),
                         ),
@@ -232,7 +228,7 @@ class _DetailsImagesState extends State<DetailsImages> {
   }
 
   // ── Page information texte seule ────────────────────────────────────────────
-  Widget _buildInfoPage(dynamic c, Responsive r, double bottomPad, double topPad) {
+  Widget _buildInfoPage(dynamic c, double sw, double bottomPad, double topPad) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -249,10 +245,10 @@ class _DetailsImagesState extends State<DetailsImages> {
                 Container(
                   width: double.infinity,
                   padding: EdgeInsets.fromLTRB(
-                    r.w(0.06),
+                    sw * 0.06,
                     topPad + 64,
-                    r.w(0.06),
-                    r.w(0.08),
+                    sw * 0.06,
+                    sw * 0.08,
                   ),
                   decoration: BoxDecoration(color: c.authButtonDisabled),
                   child: Column(
@@ -270,14 +266,14 @@ class _DetailsImagesState extends State<DetailsImages> {
                       //     size: 32,
                       //   ),
                       // ),
-                      SizedBox(height: r.w(0.045)),
+                      SizedBox(height: sw * 0.045),
                       Center(
                         child: Text(
                           widget.titre,
                           style: TextStyle(
                             color: c.homeAccent,
                             fontFamily: 'Lobster',
-                            fontSize: r.sp(21.75),
+                            fontSize: sw * 0.058,
                             height: 1.2,
                           ),
                         ),
@@ -290,9 +286,9 @@ class _DetailsImagesState extends State<DetailsImages> {
                 Expanded(
                   child: SingleChildScrollView(
                     padding: EdgeInsets.fromLTRB(
-                      r.w(0.06),
-                      r.w(0.06),
-                      r.w(0.06),
+                      sw * 0.06,
+                      sw * 0.06,
+                      sw * 0.06,
                       bottomPad + 32,
                     ),
                     child: Text(
@@ -300,7 +296,7 @@ class _DetailsImagesState extends State<DetailsImages> {
                       textAlign: TextAlign.justify,
                       style: TextStyle(
                         fontFamily: 'PlayfairDisplay',
-                        fontSize: r.sp(15),
+                        fontSize: sw * 0.040,
                         height: 1.65,
                         color: c.homeTextPrimary,
                       ),

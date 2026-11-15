@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
+import 'package:etv/mes_services/auth_service.dart';
 import 'package:etv/models/clavier_numerique.dart';
 import 'package:etv/screens/home.dart';
+import 'package:etv/services/api_client.dart';
+import 'package:etv/services/token_storage.dart';
 
 // Étapes du flux "PIN oublié"
 enum _EtapePinForgot { telephone, otp, nouveauPin, confirmerPin }
@@ -232,27 +234,20 @@ Future<void> _envoyerSms() async {
     setState(() => _isLoading = true);
 
     try {
-      // Appel serveur pour mettre à jour le mot de passe Firebase via Admin SDK
-      final response = await http
-          .post(
-            Uri.parse('$kBaseUrl/reinitialiser_pin'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'telephone': _telephone,
-              'nouveauPin': _nouveauPin,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      // Appel serveur pour mettre à jour le PIN côté ETV (Sanctum/PostgreSQL).
+      // Le numéro est déjà vérifié par OTP SMS (voir _envoyerSms/_verifierOtp
+      // ci-dessus), qui a déjà authentifié FirebaseAuth.instance.currentUser
+      // via signInWithCredential — pas besoin d'une reconnexion Firebase
+      // supplémentaire ici.
+      final response = await ApiClient.instance.post(
+        'reset-pin',
+        body: {'telephone': _telephone, 'nouveau_pin': _nouveauPin},
+        timeout: const Duration(seconds: 10),
+      );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
-          // Reconnexion avec nouveau PIN
-          await FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: '$_telephone@gmail.com',
-            password: '${_nouveauPin}mv',
-          );
-
           // Mise à jour du PIN en local
           await _storage.write(key: 'user_pin', value: _nouveauPin);
           await _storage.write(key: 'user_phone', value: _telephone);
@@ -263,6 +258,30 @@ Future<void> _envoyerSms() async {
           }
           if (user != null) {
             await _storage.write(key: 'user_id', value: user.uid);
+          }
+
+          // Obtention du token Laravel avec le nouveau PIN, comme le fait
+          // connection.dart au login normal — sans ça, AuthService.estConnecte()
+          // resterait false après une réinitialisation de Code Secret.
+          try {
+            final loginResponse = await ApiClient.instance.post(
+              'login',
+              body: {'telephone': _telephone, 'pin': _nouveauPin},
+              timeout: const Duration(seconds: 10),
+            );
+            final loginData = jsonDecode(loginResponse.body);
+            if (loginData['success'] == true) {
+              final utilisateur =
+                  loginData['utilisateur'] as Map<String, dynamic>;
+              await TokenStorage.saveToken(loginData['token'] as String);
+              await _storage.write(
+                key: 'user_idUtilisateur',
+                value: utilisateur['idUtilisateur']?.toString() ?? '',
+              );
+              await AuthService.chargerDepuisStorage();
+            }
+          } catch (e) {
+            debugPrint('Erreur obtention du token après réinitialisation: $e');
           }
 
           if (mounted) {
@@ -295,6 +314,7 @@ Future<void> _envoyerSms() async {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
+    final sw = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: c.authBackground,
@@ -313,10 +333,10 @@ Future<void> _envoyerSms() async {
       ),
       body: SafeArea(
         child: switch (_etape) {
-          _EtapePinForgot.telephone => _buildTelephone(c),
-          _EtapePinForgot.otp => _buildOtp(c),
+          _EtapePinForgot.telephone => _buildTelephone(c, sw),
+          _EtapePinForgot.otp => _buildOtp(c, sw),
           _EtapePinForgot.nouveauPin ||
-          _EtapePinForgot.confirmerPin => _buildNouveauPin(c),
+          _EtapePinForgot.confirmerPin => _buildNouveauPin(c, sw),
         },
       ),
     );
@@ -324,42 +344,38 @@ Future<void> _envoyerSms() async {
 
   // ── Écran téléphone ───────────────────────────────────────────────────────
 
-  Widget _buildTelephone(dynamic c) {
-    return ResponsiveBuilder(
-      builder: (_, r) {
+  Widget _buildTelephone(dynamic c, double sw) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final h = constraints.maxHeight;
         final keyboardH = MediaQuery.of(context).viewInsets.bottom;
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            r.w(0.08),
-            0,
-            r.w(0.08),
-            keyboardH + 20,
-          ),
+          padding: EdgeInsets.fromLTRB(sw * 0.08, 0, sw * 0.08, keyboardH + 20),
           child: Form(
             key: _formKey,
             child: Column(
               children: [
-                SizedBox(height: r.h(0.04)),
+                SizedBox(height: h * 0.04),
                 Icon(Icons.lock_reset_outlined, color: c.authAccent, size: 56),
-                SizedBox(height: r.h(0.03)),
+                SizedBox(height: h * 0.03),
                 Text(
                   'Code Secret oublié ?',
                   style: TextStyle(
                     color: c.authTextPrimary,
-                    fontSize: r.sp(21, min: 17, max: 25),
+                    fontSize: sw * 0.055,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                SizedBox(height: r.h(0.01)),
+                SizedBox(height: h * 0.01),
                 Text(
                   'Entrez votre numéro pour recevoir un code SMS',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: c.authTextSecondary,
-                    fontSize: r.sp(12, min: 10, max: 14),
+                    fontSize: sw * 0.032,
                   ),
                 ),
-                SizedBox(height: r.h(0.05)),
+                SizedBox(height: h * 0.05),
                 Container(
                   decoration: BoxDecoration(
                     color: c.authCardBackground,
@@ -394,10 +410,10 @@ Future<void> _envoyerSms() async {
                     style: const TextStyle(color: Colors.red, fontSize: 13),
                   ),
                 ],
-                SizedBox(height: r.h(0.04)),
+                SizedBox(height: h * 0.04),
                 SizedBox(
                   width: double.infinity,
-                  height: r.w(0.13),
+                  height: sw * 0.13,
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _envoyerSms,
                     style: ElevatedButton.styleFrom(
@@ -420,7 +436,7 @@ Future<void> _envoyerSms() async {
                         : Text(
                             'Recevoir le code SMS',
                             style: TextStyle(
-                              fontSize: r.sp(14, min: 12, max: 17),
+                              fontSize: sw * 0.038,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -436,72 +452,78 @@ Future<void> _envoyerSms() async {
 
   // ── Écran OTP ─────────────────────────────────────────────────────────────
 
-  Widget _buildOtp(dynamic c) {
-    return ResponsiveBuilder(
-      builder: (_, r) {
+  Widget _buildOtp(dynamic c, double sw) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final h = constraints.maxHeight;
         return SingleChildScrollView(
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: r.height),
+            constraints: BoxConstraints(minHeight: h),
             child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(height: r.h(0.04)),
-            Icon(Icons.sms_outlined, color: c.authAccent, size: 56),
-            SizedBox(height: r.h(0.03)),
-            Text(
-              'Code de vérification',
-              style: TextStyle(
-                color: c.authTextPrimary,
-                fontSize: r.sp(19, min: 16, max: 23),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: r.h(0.01)),
-            Text(
-              'Code envoyé au +225 $_telephone',
-              style: TextStyle(
-                color: c.authAccent,
-                fontSize: r.sp(12, min: 10, max: 14),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: r.h(0.05)),
-            _PinDots(longueur: _pin.length, erreur: _erreur != null, colors: c),
-            if (_erreur != null) ...[
-              const SizedBox(height: 14),
-              Text(
-                _erreur!,
-                style: const TextStyle(color: Colors.red, fontSize: 13),
-              ),
-            ],
-            SizedBox(height: r.h(0.05)),
-            if (_isLoading)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 40),
-                child: CircularProgressIndicator(color: c.authAccent),
-              )
-            else
-              _ClavierOtp(
-                pin: _pin,
-                onChiffre: (chiffre) {
-                  if (_pin.length < 6) {
-                    setState(() {
-                      _erreur = null;
-                      _pin += chiffre;
-                    });
-                    if (_pin.length == 6) _verifierOtp(_pin);
-                  }
-                },
-                onSupprimer: () {
-                  if (_pin.isNotEmpty) {
-                    setState(() => _pin = _pin.substring(0, _pin.length - 1));
-                  }
-                },
-                colors: c,
-                r: r,
-              ),
-            SizedBox(height: r.h(0.04)),
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.sms_outlined, color: c.authAccent, size: 56),
+                SizedBox(height: h * 0.03),
+                Text(
+                  'Code de vérification',
+                  style: TextStyle(
+                    color: c.authTextPrimary,
+                    fontSize: sw * 0.052,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: h * 0.01),
+                Text(
+                  'Code envoyé au +225 $_telephone',
+                  style: TextStyle(
+                    color: c.authAccent,
+                    fontSize: sw * 0.032,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: h * 0.05),
+                _PinDots(
+                  longueur: _pin.length,
+                  erreur: _erreur != null,
+                  colors: c,
+                ),
+                if (_erreur != null) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    _erreur!,
+                    style: const TextStyle(color: Colors.red, fontSize: 13),
+                  ),
+                ],
+                SizedBox(height: h * 0.05),
+                if (_isLoading)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 40),
+                    child: CircularProgressIndicator(color: c.authAccent),
+                  )
+                else
+                  _ClavierOtp(
+                    pin: _pin,
+                    onChiffre: (chiffre) {
+                      if (_pin.length < 6) {
+                        setState(() {
+                          _erreur = null;
+                          _pin += chiffre;
+                        });
+                        if (_pin.length == 6) _verifierOtp(_pin);
+                      }
+                    },
+                    onSupprimer: () {
+                      if (_pin.isNotEmpty) {
+                        setState(
+                          () => _pin = _pin.substring(0, _pin.length - 1),
+                        );
+                      }
+                    },
+                    colors: c,
+                    sw: sw,
+                  ),
+                SizedBox(height: h * 0.04),
               ],
             ),
           ),
@@ -512,73 +534,73 @@ Future<void> _envoyerSms() async {
 
   // ── Écran nouveau PIN ─────────────────────────────────────────────────────
 
-  Widget _buildNouveauPin(dynamic c) {
+  Widget _buildNouveauPin(dynamic c, double sw) {
     final enConfirmation = _etape == _EtapePinForgot.confirmerPin;
     final pinCourant = enConfirmation ? _pin : _nouveauPin;
 
-    return ResponsiveBuilder(
-      builder: (_, r) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final h = constraints.maxHeight;
         return SingleChildScrollView(
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: r.height),
+            constraints: BoxConstraints(minHeight: h),
             child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(height: r.h(0.07)),
-            Icon(Icons.lock_outline, color: c.authAccent, size: 48),
-            SizedBox(height: r.h(0.03)),
-            Text(
-              enConfirmation
-                  ? 'Confirmez votre Code Secret'
-                  : 'Nouveau Code Secret',
-              style: TextStyle(
-                color: c.authTextPrimary,
-                fontSize: r.sp(21, min: 17, max: 25),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: r.h(0.01)),
-            Text(
-              enConfirmation
-                  ? 'Saisissez à nouveau votre Code Secret'
-                  : 'Choisissez un nouveau code à 4 chiffres',
-              style: TextStyle(
-                color: c.authTextSecondary,
-                fontSize: r.sp(12, min: 10, max: 14),
-              ),
-            ),
-            SizedBox(height: r.h(0.05)),
-            _PinDots(
-              longueur: pinCourant.length,
-              erreur: _erreur != null,
-              colors: c,
-            ),
-            if (_erreur != null) ...[
-              const SizedBox(height: 14),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: r.w(0.1)),
-                child: Text(
-                  _erreur!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.red, fontSize: 13),
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_outline, color: c.authAccent, size: 48),
+                SizedBox(height: h * 0.03),
+                Text(
+                  enConfirmation
+                      ? 'Confirmez votre Code Secret'
+                      : 'Nouveau Code Secret',
+                  style: TextStyle(
+                    color: c.authTextPrimary,
+                    fontSize: sw * 0.055,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ],
-            SizedBox(height: r.h(0.05)),
-            if (_isLoading)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 40),
-                child: CircularProgressIndicator(color: c.authAccent),
-              )
-            else
-              ClavierNumerique(
-                onChiffre: _onChiffre,
-                onSupprimer: _onSupprimer,
-                colors: c,
-                sw: r.width,
-              ),
-            SizedBox(height: r.h(0.04)),
+                SizedBox(height: h * 0.01),
+                Text(
+                  enConfirmation
+                      ? 'Saisissez à nouveau votre Code Secret'
+                      : 'Choisissez un nouveau code à 4 chiffres',
+                  style: TextStyle(
+                    color: c.authTextSecondary,
+                    fontSize: sw * 0.032,
+                  ),
+                ),
+                SizedBox(height: h * 0.05),
+                _PinDots(
+                  longueur: pinCourant.length,
+                  erreur: _erreur != null,
+                  colors: c,
+                ),
+                if (_erreur != null) ...[
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: sw * 0.1),
+                    child: Text(
+                      _erreur!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                    ),
+                  ),
+                ],
+                SizedBox(height: h * 0.05),
+                if (_isLoading)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 40),
+                    child: CircularProgressIndicator(color: c.authAccent),
+                  )
+                else
+                  ClavierNumerique(
+                    onChiffre: _onChiffre,
+                    onSupprimer: _onSupprimer,
+                    colors: c,
+                    sw: sw,
+                  ),
+                SizedBox(height: h * 0.04),
               ],
             ),
           ),
@@ -595,14 +617,14 @@ class _ClavierOtp extends StatelessWidget {
   final void Function(String) onChiffre;
   final VoidCallback onSupprimer;
   final dynamic colors;
-  final Responsive r;
+  final double sw;
 
   const _ClavierOtp({
     required this.pin,
     required this.onChiffre,
     required this.onSupprimer,
     required this.colors,
-    required this.r,
+    required this.sw,
   });
 
   @override
@@ -617,8 +639,8 @@ class _ClavierOtp extends StatelessWidget {
             final rempli = i < pin.length;
             return Container(
               margin: const EdgeInsets.symmetric(horizontal: 6),
-              width: r.w(0.11),
-              height: r.w(0.13),
+              width: sw * 0.11,
+              height: sw * 0.13,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: rempli
@@ -648,7 +670,7 @@ class _ClavierOtp extends StatelessWidget {
           onChiffre: onChiffre,
           onSupprimer: onSupprimer,
           colors: c,
-          sw: r.width,
+          sw: sw,
         ),
       ],
     );

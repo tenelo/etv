@@ -1,9 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/models/clavier_numerique.dart';
 import 'package:etv/screens/home.dart';
 
@@ -66,19 +64,7 @@ class _PinCreationState extends State<PinCreation> {
       return;
     }
     setState(() => _isLoading = true);
-    try {
-      await widget.onPinConfirmed(_pin);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _erreur = _messageErreur(e);
-        _pin = '';
-        _pinConfirmation = '';
-        _confirmStep = false;
-      });
-      return;
-    }
+    await widget.onPinConfirmed(_pin);
     if (!mounted) return;
 
     const storage = FlutterSecureStorage();
@@ -111,93 +97,80 @@ class _PinCreationState extends State<PinCreation> {
     }
   }
 
-  String _messageErreur(Object e) {
-    if (e is FirebaseAuthException) {
-      switch (e.code) {
-        case 'email-already-in-use':
-          return 'Un compte existe déjà pour ce numéro. Veuillez vous connecter.';
-        case 'weak-password':
-          return 'Code Secret trop faible. Choisissez-en un autre.';
-        case 'network-request-failed':
-          return 'Erreur réseau. Vérifiez votre connexion.';
-        default:
-          return 'Erreur lors de la création du compte. Réessayez.';
-      }
-    }
-    return 'Une erreur est survenue. Réessayez.';
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
+    final sw = MediaQuery.of(context).size.width;
     final pinCourant = _confirmStep ? _pinConfirmation : _pin;
 
     return Scaffold(
       backgroundColor: c.authBackground,
       resizeToAvoidBottomInset: false,
       body: SafeArea(
-        child: ResponsiveBuilder(
-          builder: (context, r) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: r.height),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(height: r.h(0.07)),
-                  _Logo(colors: c, r: r),
-                  SizedBox(height: r.h(0.04)),
-                  Text(
-                    _confirmStep
-                        ? 'Confirmez votre Code Secret'
-                        : 'Créez votre Code Secret',
-                    style: TextStyle(
-                      color: c.authTextPrimary,
-                      fontSize: r.sp(21, min: 17, max: 25),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _confirmStep
-                        ? 'Saisissez à nouveau votre Code Secret'
-                        : 'Choisissez un code à 4 chiffres',
-                    style: TextStyle(
-                      color: c.authTextSecondary,
-                      fontSize: r.sp(12, min: 10, max: 14),
-                    ),
-                  ),
-                  SizedBox(height: r.h(0.05)),
-                  _PinDots(
-                    longueur: pinCourant.length,
-                    erreur: _erreur != null,
-                    colors: c,
-                  ),
-                  if (_erreur != null) ...[
-                    const SizedBox(height: 14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final h = constraints.maxHeight;
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: h),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _Logo(colors: c, sw: sw),
+                    SizedBox(height: h * 0.04),
                     Text(
-                      _erreur!,
-                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                      _confirmStep
+                          ? 'Confirmez votre Code Secret'
+                          : 'Créez votre Code Secret',
+                      style: TextStyle(
+                        color: c.authTextPrimary,
+                        fontSize: sw * 0.055,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ],
-                  SizedBox(height: r.h(0.05)),
-                  if (_isLoading)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 40),
-                      child: CircularProgressIndicator(color: c.authAccent),
-                    )
-                  else
-                    ClavierNumerique(
-                      onChiffre: _onChiffre,
-                      onSupprimer: _onSupprimer,
+                    const SizedBox(height: 6),
+                    Text(
+                      _confirmStep
+                          ? 'Saisissez à nouveau votre Code Secret'
+                          : 'Choisissez un code à 4 chiffres',
+                      style: TextStyle(
+                        color: c.authTextSecondary,
+                        fontSize: sw * 0.032,
+                      ),
+                    ),
+                    SizedBox(height: h * 0.05),
+                    _PinDots(
+                      longueur: pinCourant.length,
+                      erreur: _erreur != null,
                       colors: c,
-                      sw: r.width,
                     ),
-                  SizedBox(height: r.h(0.04)),
-                ],
+                    if (_erreur != null) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        _erreur!,
+                        style: const TextStyle(color: Colors.red, fontSize: 13),
+                      ),
+                    ],
+                    SizedBox(height: h * 0.05),
+                    if (_isLoading)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 40),
+                        child: CircularProgressIndicator(color: c.authAccent),
+                      )
+                    else
+                      ClavierNumerique(
+                        onChiffre: _onChiffre,
+                        onSupprimer: _onSupprimer,
+                        colors: c,
+                        sw: sw,
+                      ),
+                    SizedBox(height: h * 0.04),
+                  ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -264,15 +237,15 @@ class _DialogBiometrie extends StatelessWidget {
 
 class _Logo extends StatelessWidget {
   final dynamic colors;
-  final Responsive r;
-  const _Logo({required this.colors, required this.r});
+  final double sw;
+  const _Logo({required this.colors, required this.sw});
 
   @override
   Widget build(BuildContext context) {
     final c = colors;
     return Container(
-      width: r.w(0.20),
-      height: r.w(0.20),
+      width: sw * 0.20,
+      height: sw * 0.20,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(color: c.authAccent, width: 2),
@@ -283,7 +256,7 @@ class _Logo extends StatelessWidget {
           'ETV',
           style: TextStyle(
             color: c.authAccent,
-            fontSize: r.sp(16, min: 13, max: 19),
+            fontSize: sw * 0.042,
             fontFamily: 'Lobster',
           ),
         ),

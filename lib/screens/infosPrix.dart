@@ -1,10 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/models/models.dart';
+import 'package:etv/services/api_client.dart';
 
 // ── VIP constants ─────────────────────────────────────────────────────────────
 final Color vertVIP = const Color.fromARGB(255, 2, 136, 80);
@@ -16,18 +15,26 @@ final Color vertVIP = const Color.fromARGB(255, 2, 136, 80);
   return (parts[0], parts.sublist(1).join(' '));
 }
 
-class InformationPrix extends StatelessWidget {
+class InformationPrix extends StatefulWidget {
   const InformationPrix({super.key});
+
+  @override
+  State<InformationPrix> createState() => _InformationPrixState();
+}
+
+class _InformationPrixState extends State<InformationPrix> {
+  late final Future<List<List<InfosTarifs>>> _tarifsFuture = Future.wait([
+    _chargerStandard(),
+    _chargerVip(),
+  ]);
 
   // ── Standard prices ───────────────────────────────────────────────────────
   Future<List<InfosTarifs>> _chargerStandard() async {
     try {
-      final response = await http
-          .get(
-            Uri.parse('$kBaseUrl/tarifsAxes_et_infos_gare.php?type=tarifs'),
-            headers: {'Content-Type': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.get(
+        'tarifsAxes_et_infos_gare.php?type=tarifs',
+        timeout: const Duration(seconds: 10),
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['success'] == true) {
@@ -59,12 +66,10 @@ class InformationPrix extends StatelessWidget {
   // ── VIP prices ────────────────────────────────────────────────────────────
   Future<List<InfosTarifs>> _chargerVip() async {
     try {
-      final response = await http
-          .get(
-            Uri.parse('$kBaseUrl/prixTickets.php?type=vip'),
-            headers: {'Content-Type': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.get(
+        'prixTickets.php?type=vip',
+        timeout: const Duration(seconds: 10),
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['success'] == true) {
@@ -93,12 +98,12 @@ class InformationPrix extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
+    final double screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: c.homeBackground,
       body: FutureBuilder<List<List<InfosTarifs>>>(
-        future: Future.wait([_chargerStandard(), _chargerVip()]),
+        future: _tarifsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(
@@ -117,7 +122,7 @@ class InformationPrix extends StatelessWidget {
                   Icon(
                     Icons.wifi_off_outlined,
                     color: c.homeButtonPrimary.withValues(alpha: 0.3),
-                    size: r.sp(48, min: 38, max: 58),
+                    size: 48,
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -133,7 +138,10 @@ class InformationPrix extends StatelessWidget {
           }
 
           return ListView(
-            padding: EdgeInsets.symmetric(horizontal: r.w(0.04), vertical: 12),
+            padding: EdgeInsets.symmetric(
+              horizontal: screenWidth * 0.04,
+              vertical: 12,
+            ),
             children: [
               // ── Section STANDARD ────────────────────────────────────────
               if (standard.isNotEmpty) ...[
@@ -141,13 +149,12 @@ class InformationPrix extends StatelessWidget {
                   'TARIFS STANDARD',
                   Icons.directions_bus_outlined,
                   c.homeButtonPrimary,
-                  r,
                 ),
                 const SizedBox(height: 10),
                 ...standard.map(
                   (tarif) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _carteStandard(tarif, r, c),
+                    child: _carteStandard(tarif, screenWidth, c),
                   ),
                 ),
               ],
@@ -159,13 +166,12 @@ class InformationPrix extends StatelessWidget {
                   'TARIFS VIP',
                   Icons.star_rounded,
                   const Color.fromARGB(255, 1, 130, 67),
-                  r,
                 ),
                 const SizedBox(height: 10),
                 ...vip.map(
                   (tarif) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _carteVip(tarif, r, c),
+                    child: _carteVip(tarif, screenWidth, c),
                   ),
                 ),
               ],
@@ -177,21 +183,16 @@ class InformationPrix extends StatelessWidget {
   }
 
   // ── En-tête de section ────────────────────────────────────────────────────
-  Widget _enteteSection(
-    String titre,
-    IconData icone,
-    Color couleur,
-    Responsive r,
-  ) {
+  Widget _enteteSection(String titre, IconData icone, Color couleur) {
     return Row(
       children: [
-        Icon(icone, color: couleur, size: r.sp(18, min: 15, max: 21)),
+        Icon(icone, color: couleur, size: 18),
         const SizedBox(width: 8),
         Text(
           titre,
           style: TextStyle(
             color: couleur,
-            fontSize: r.sp(13, min: 11, max: 15),
+            fontSize: 13,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.4,
           ),
@@ -203,11 +204,11 @@ class InformationPrix extends StatelessWidget {
   }
 
   // ── Carte Standard ────────────────────────────────────────────────────────
-  Widget _carteStandard(InfosTarifs tarif, Responsive r, dynamic c) {
+  Widget _carteStandard(InfosTarifs tarif, double screenWidth, dynamic c) {
     return Container(
       decoration: BoxDecoration(
         color: c.homeCardBackground,
-        borderRadius: BorderRadius.circular(r.r(16)),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: c.homeBordurePetiteCarte, width: 1),
       ),
       child: Column(
@@ -218,9 +219,9 @@ class InformationPrix extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
               color: c.homeButtonPrimary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(r.r(16)),
-                topRight: Radius.circular(r.r(16)),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(16),
+                topRight: Radius.circular(16),
               ),
             ),
             child: Center(
@@ -229,7 +230,7 @@ class InformationPrix extends StatelessWidget {
                 style: TextStyle(
                   color: c.homeButtonPrimary,
                   fontFamily: 'Lobster',
-                  fontSize: r.sp(17, min: 14, max: 20),
+                  fontSize: screenWidth * 0.045,
                   letterSpacing: 4,
                 ),
               ),
@@ -243,31 +244,25 @@ class InformationPrix extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Flexible(
-                      child: Text(
-                        tarif.depart,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.homeButtonPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: r.sp(13, min: 11, max: 16),
-                        ),
+                    Text(
+                      tarif.depart,
+                      style: TextStyle(
+                        color: c.homeButtonPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: screenWidth * 0.036,
                       ),
                     ),
                     Icon(
                       Icons.sync_alt_outlined,
                       color: c.homeButtonPrimary,
-                      size: r.sp(18, min: 15, max: 21),
+                      size: 18,
                     ),
-                    Flexible(
-                      child: Text(
-                        tarif.destination,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.homeButtonPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: r.sp(13, min: 11, max: 16),
-                        ),
+                    Text(
+                      tarif.destination,
+                      style: TextStyle(
+                        color: c.homeButtonPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: screenWidth * 0.036,
                       ),
                     ),
                   ],
@@ -276,29 +271,23 @@ class InformationPrix extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Flexible(
-                      child: Text(
-                        tarif.destination,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.homeTextPrimary.withValues(alpha: 0.6),
-                          fontSize: r.sp(12, min: 10, max: 14),
-                        ),
+                    Text(
+                      tarif.destination,
+                      style: TextStyle(
+                        color: c.homeTextPrimary.withValues(alpha: 0.6),
+                        fontSize: screenWidth * 0.032,
                       ),
                     ),
                     Icon(
                       Icons.sync_alt_outlined,
                       color: c.homeTextPrimary.withValues(alpha: 0.3),
-                      size: r.sp(16, min: 13, max: 19),
+                      size: 16,
                     ),
-                    Flexible(
-                      child: Text(
-                        tarif.depart,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.homeTextPrimary.withValues(alpha: 0.6),
-                          fontSize: r.sp(12, min: 10, max: 14),
-                        ),
+                    Text(
+                      tarif.depart,
+                      style: TextStyle(
+                        color: c.homeTextPrimary.withValues(alpha: 0.6),
+                        fontSize: screenWidth * 0.032,
                       ),
                     ),
                   ],
@@ -313,9 +302,9 @@ class InformationPrix extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
               color: c.homeAccent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(r.r(16)),
-                bottomRight: Radius.circular(r.r(16)),
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(16),
+                bottomRight: Radius.circular(16),
               ),
             ),
             child: Center(
@@ -324,7 +313,7 @@ class InformationPrix extends StatelessWidget {
                 style: TextStyle(
                   color: c.homeButtonPrimary,
                   fontWeight: FontWeight.bold,
-                  fontSize: r.sp(16, min: 13, max: 19),
+                  fontSize: screenWidth * 0.042,
                 ),
               ),
             ),
@@ -335,11 +324,11 @@ class InformationPrix extends StatelessWidget {
   }
 
   // ── Carte VIP ─────────────────────────────────────────────────────────────
-  Widget _carteVip(InfosTarifs tarif, Responsive r, dynamic c) {
+  Widget _carteVip(InfosTarifs tarif, double screenWidth, dynamic c) {
     return Container(
       decoration: BoxDecoration(
         color: c.homeCardBackground,
-        borderRadius: BorderRadius.circular(r.r(16)),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: c.homeBordurePetiteCarte, width: 1),
       ),
       child: Column(
@@ -351,35 +340,27 @@ class InformationPrix extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color.fromARGB(255, 210, 248, 230),
 
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(r.r(16)),
-                topRight: Radius.circular(r.r(16)),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(16),
+                topRight: Radius.circular(16),
               ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  Icons.star_rounded,
-                  color: vertVIP,
-                  size: r.sp(16, min: 13, max: 19),
-                ),
+                Icon(Icons.star_rounded, color: vertVIP, size: 16),
                 const SizedBox(width: 6),
                 Text(
                   'ETV VIP',
                   style: TextStyle(
                     color: const Color.fromARGB(255, 1, 130, 67),
                     fontFamily: 'Lobster',
-                    fontSize: r.sp(17, min: 14, max: 20),
+                    fontSize: screenWidth * 0.045,
                     letterSpacing: 3,
                   ),
                 ),
                 const SizedBox(width: 6),
-                Icon(
-                  Icons.star_rounded,
-                  color: vertVIP,
-                  size: r.sp(16, min: 13, max: 19),
-                ),
+                Icon(Icons.star_rounded, color: vertVIP, size: 16),
               ],
             ),
           ),
@@ -391,31 +372,25 @@ class InformationPrix extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Flexible(
-                      child: Text(
-                        tarif.depart,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: const Color.fromARGB(255, 1, 130, 67),
-                          fontWeight: FontWeight.bold,
-                          fontSize: r.sp(13, min: 11, max: 16),
-                        ),
+                    Text(
+                      tarif.depart,
+                      style: TextStyle(
+                        color: const Color.fromARGB(255, 1, 130, 67),
+                        fontWeight: FontWeight.bold,
+                        fontSize: screenWidth * 0.036,
                       ),
                     ),
                     Icon(
                       Icons.sync_alt_outlined,
                       color: const Color.fromARGB(255, 1, 130, 67),
-                      size: r.sp(18, min: 15, max: 21),
+                      size: 18,
                     ),
-                    Flexible(
-                      child: Text(
-                        tarif.destination,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: const Color.fromARGB(255, 1, 130, 67),
-                          fontWeight: FontWeight.bold,
-                          fontSize: r.sp(13, min: 11, max: 16),
-                        ),
+                    Text(
+                      tarif.destination,
+                      style: TextStyle(
+                        color: const Color.fromARGB(255, 1, 130, 67),
+                        fontWeight: FontWeight.bold,
+                        fontSize: screenWidth * 0.036,
                       ),
                     ),
                   ],
@@ -424,16 +399,13 @@ class InformationPrix extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Flexible(
-                      child: Text(
-                        tarif.destination,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.homeTextPrimary.withValues(
-                            alpha: 0.6,
-                          ), // ← Changé
-                          fontSize: r.sp(12, min: 10, max: 14),
-                        ),
+                    Text(
+                      tarif.destination,
+                      style: TextStyle(
+                        color: c.homeTextPrimary.withValues(
+                          alpha: 0.6,
+                        ), // ← Changé
+                        fontSize: screenWidth * 0.032,
                       ),
                     ),
                     Icon(
@@ -441,18 +413,15 @@ class InformationPrix extends StatelessWidget {
                       color: c.homeTextPrimary.withValues(
                         alpha: 0.3,
                       ), // ← Changé
-                      size: r.sp(16, min: 13, max: 19),
+                      size: 16,
                     ),
-                    Flexible(
-                      child: Text(
-                        tarif.depart,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.homeTextPrimary.withValues(
-                            alpha: 0.6,
-                          ), // ← Changé
-                          fontSize: r.sp(12, min: 10, max: 14),
-                        ),
+                    Text(
+                      tarif.depart,
+                      style: TextStyle(
+                        color: c.homeTextPrimary.withValues(
+                          alpha: 0.6,
+                        ), // ← Changé
+                        fontSize: screenWidth * 0.032,
                       ),
                     ),
                   ],
@@ -467,9 +436,9 @@ class InformationPrix extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
               color: c.homeAccent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(r.r(16)),
-                bottomRight: Radius.circular(r.r(16)),
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(16),
+                bottomRight: Radius.circular(16),
               ),
             ),
             child: Center(
@@ -478,7 +447,7 @@ class InformationPrix extends StatelessWidget {
                 style: TextStyle(
                   color: const Color.fromARGB(255, 1, 130, 67),
                   fontWeight: FontWeight.bold,
-                  fontSize: r.sp(16, min: 13, max: 19),
+                  fontSize: screenWidth * 0.042,
                 ),
               ),
             ),

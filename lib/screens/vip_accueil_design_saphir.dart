@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:etv/config/responsive.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // DESIGN 2 — NUIT DE SAPHIR
@@ -41,7 +40,7 @@ class VipAccueilSaphir extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = Responsive.ofContext(context);
+    final w = MediaQuery.of(context).size.width;
     final grouped = _group(_kRoutes);
 
     return Container(
@@ -49,8 +48,8 @@ class VipAccueilSaphir extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          _HeroBand(r: r),
-          _SectionHeader(r: r),
+          _HeroBand(w: w),
+          _SectionHeader(w: w),
           ...grouped.entries.map(
             (e) => _OriginGroup(
               depart: e.key,
@@ -67,14 +66,14 @@ class VipAccueilSaphir extends StatelessWidget {
 
 // ── Hero ──────────────────────────────────────────────────────────────────────
 class _HeroBand extends StatelessWidget {
-  final Responsive r;
-  const _HeroBand({required this.r});
+  final double w;
+  const _HeroBand({required this.w});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(22, 30, 22, r.w(0.07)),
+      padding: EdgeInsets.fromLTRB(22, 30, 22, w * 0.07),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -102,13 +101,13 @@ class _HeroBand extends StatelessWidget {
                 style: TextStyle(
                   color: _lavender,
                   fontWeight: FontWeight.w700,
-                  fontSize: r.sp(11, min: 9, max: 13),
+                  fontSize: w * 0.029,
                   letterSpacing: 0.4,
                 ),
               ),
             ]),
           ),
-          SizedBox(height: r.w(0.025)),
+          SizedBox(height: w * 0.025),
 
           // Titre
           Text(
@@ -116,12 +115,12 @@ class _HeroBand extends StatelessWidget {
             style: TextStyle(
               color: _white,
               fontWeight: FontWeight.w900,
-              fontSize: r.sp(21, min: 17, max: 25),
+              fontSize: w * 0.057,
               height: 1.15,
               letterSpacing: -0.8,
             ),
           ),
-          SizedBox(height: r.w(0.02)),
+          SizedBox(height: w * 0.02),
 
           // Ligne champagne décorative
           Row(children: [
@@ -138,7 +137,7 @@ class _HeroBand extends StatelessWidget {
                     color: _champ.withValues(alpha: 0.35),
                     borderRadius: BorderRadius.circular(1))),
           ]),
-          SizedBox(height: r.w(0.04)),
+          SizedBox(height: w * 0.04),
 
           // Pills
           Wrap(
@@ -174,8 +173,8 @@ class _Pill extends StatelessWidget {
 
 // ── Titre section ─────────────────────────────────────────────────────────────
 class _SectionHeader extends StatelessWidget {
-  final Responsive r;
-  const _SectionHeader({required this.r});
+  final double w;
+  const _SectionHeader({required this.w});
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -201,7 +200,7 @@ class _SectionHeader extends StatelessWidget {
               style: TextStyle(
                 color: _white,
                 fontWeight: FontWeight.w800,
-                fontSize: r.sp(16.5, min: 13, max: 20),
+                fontSize: w * 0.044,
                 letterSpacing: -0.4,
               ),
             ),
@@ -213,7 +212,7 @@ class _SectionHeader extends StatelessWidget {
               'Sièges spacieux · Confort absolu · Départ garanti',
               style: TextStyle(
                 color: _champDim.withValues(alpha: 0.75),
-                fontSize: r.sp(11.25, min: 9, max: 13),
+                fontSize: w * 0.030,
                 letterSpacing: 0.3,
               ),
             ),

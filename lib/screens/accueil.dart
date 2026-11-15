@@ -1,29 +1,21 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:convert';
+
 import 'package:etv/authentification/connection.dart';
-import 'package:etv/bloc/bloc.dart';
-import 'package:etv/bloc/event.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/config/responsive.dart';
-import 'package:etv/models/mesfonctions.dart';
+import 'package:etv/mes_services/auth_service.dart';
+import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/models/models.dart';
-import 'package:etv/screens/choixPlace.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:etv/screens/commande.dart';
+import 'package:etv/services/api_client.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
-DateTime? _dateActuelleAccueil = DateTime.now();
-DateTime? _dateDemainAccueil = DateTime.utc(
-  _dateActuelleAccueil!.year,
-  _dateActuelleAccueil!.month,
-  _dateActuelleAccueil!.day + 1,
-);
-DateTime? _dateApresDemainAccueil = DateTime.utc(
-  _dateActuelleAccueil!.year,
-  _dateActuelleAccueil!.month,
-  _dateActuelleAccueil!.day + 2,
-);
-String? dateFormatee, idMois, idMoisAnnee, idAnnee;
+// Page d'accueil ETV.
+// Interface propre a ETV (bandeau « E T V », cartes depart/destination, date,
+// heure). La logique est celle de l'accueil MVST : lignes via api_lignes.php,
+// controle du compte via verifierUtilisateur.php, tarifs via
+// getPrixDesTickets.php, puis ouverture de l'ecran Commande.
 
 class Accueil extends StatefulWidget {
   const Accueil({super.key});
@@ -33,144 +25,302 @@ class Accueil extends StatefulWidget {
 }
 
 class _AccueilState extends State<Accueil> {
-  final TextEditingController _dateController = TextEditingController();
-  final TextEditingController _nomController = TextEditingController();
-  final TextEditingController _contactController = TextEditingController();
+  List<Map<String, String>> _lignesVip = [];
+  List<Map<String, String>> _lignesStd = [];
+
+  // 'standard' | 'vip'
+  String _typeVoyage = 'standard';
 
   String? heureSelectionne;
   List<String> listeHeures = [];
-  List<String> listeDeparts = [];
-  List<String> listeDestinations = [];
 
   String? departSelectionne;
   String? destinationSelectionnee;
   DateTime? _dateSelectionnee;
-  Map<String, dynamic>? userData;
-  int? prix;
+  late DateTime _premiereDate;
+  late DateTime _derniereDate;
   bool _isLoading = false;
   final _formKey = GlobalKey<FormState>();
+
+  bool get _isVip => _typeVoyage == 'vip';
+
+  List<Map<String, String>> get _lignes => _isVip ? _lignesVip : _lignesStd;
+
+  List<String> get listeDeparts =>
+      _lignes.map((l) => l['depart']!).toSet().toList();
+
+  List<String> get listeDestinations => departSelectionne == null
+      ? []
+      : _lignes
+            .where((l) => l['depart'] == departSelectionne)
+            .map((l) => l['destination']!)
+            .toSet()
+            .toList();
 
   @override
   void initState() {
     super.initState();
-    _mettreAJourDestinations();
+    final now = DateTime.now();
+    _premiereDate = DateTime.utc(now.year, now.month, now.day + 1);
+    _derniereDate = DateTime.utc(now.year, now.month, now.day + 6); // fallback
     chargerLesListes();
   }
 
-  void chargerLesListes() async {
-    List<String> departs = await recupererDeparts();
-    List<String> heures = await recupererHeuresDeparts();
-    setState(() {
-      listeDeparts = departs;
-      listeHeures = heures;
-    });
+  void chargerLesListes() {
+    _chargerLignes();
+    _chargerHeures();
+    _chargerNbJours();
   }
 
-  Future<Map<String, dynamic>?> _informationsUtilisateur() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return null;
+  // Lignes standard et VIP (meme appel que l'accueil MVST)
+  Future<void> _chargerLignes() async {
     try {
-      DocumentSnapshot doc = await FirebaseFirestore.instance
-          .collection('utilisateurs')
-          .doc(user.uid)
-          .get();
-      if (!doc.exists) return null;
-      Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
-      int points = data['points'] ?? 0;
-      if (points == 0) {
-        if (mounted) {
-          showDialog(
-            context: context,
-            builder: (_) => AlertDialog(
-              title: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.warning, color: Colors.orange),
-                  SizedBox(width: 8),
-                  Text(
-                    'Alerte',
-                    style: TextStyle(
-                      color: Colors.orange,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              content: const Text(
-                'Votre profil est soumis à une restriction,\nveuillez contacter l\'administrateur ETV Mobile.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text(
-                    'OK',
-                    style: TextStyle(
-                      color: Colors.orange,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        return null;
-      }
-      return {
-        'nom': data['nom'] ?? '',
-        'prenoms': data['prenoms'] ?? '',
-        'telephone': data['telephone'] ?? '',
-      };
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _recuperationAffectationPrix() async {
-    try {
-      final response = await Connexion.appelHTTP(
-        'tarifsAxes_et_infos_gare.php',
-        body: {'type': 'tarifs'},
+      final res = await ApiClient.instance.get(
+        'api_lignes.php?type=all',
+        timeout: const Duration(seconds: 10),
       );
-      if (response['success'] == true) {
-        final axes = response['axes'] as List<dynamic>? ?? [];
-        setState(() {
-          prixDesBillets.clear();
-          for (final item in axes) {
-            if (item is Map<String, dynamic>) {
-              final axe = item['axe']?.toString() ?? '';
-              final prix = item['prix'];
-              if (axe.isNotEmpty && prix is int) {
-                prixDesBillets[axe] = prix;
-              }
-            }
-          }
-        });
+      if (res.statusCode == 200) {
+        final data = json.decode(res.body);
+        if (data['success'] == true && mounted) {
+          final lignes = List<Map<String, dynamic>>.from(data['lignes']);
+          setState(() {
+            _lignesStd = lignes
+                .where((l) => l['type'] == 'standard')
+                .map(
+                  (l) => {
+                    'depart': l['depart'].toString(),
+                    'destination': l['destination'].toString(),
+                  },
+                )
+                .toList();
+            _lignesVip = lignes
+                .where((l) => l['type'] == 'vip')
+                .map(
+                  (l) => {
+                    'depart': l['depart'].toString(),
+                    'destination': l['destination'].toString(),
+                  },
+                )
+                .toList();
+          });
+        }
       }
     } catch (_) {}
   }
 
+  // Heures de depart du type de voyage choisi (meme appel que Commande)
+  Future<void> _chargerHeures() async {
+    final type = _typeVoyage;
+    try {
+      final response = await ApiClient.instance.post(
+        'recuperationHeure.php',
+        body: {'type': type},
+        timeout: const Duration(seconds: 10),
+      );
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['success'] == true && data['heures'] != null) {
+          final List<String> heures = List<String>.from(
+            data['heures'].map(
+              (heure) => formaterHeure(heure['heure'] as String),
+            ),
+          );
+          heures.sort(
+            (a, b) => _heureEnMinutes(a).compareTo(_heureEnMinutes(b)),
+          );
+          // Reponse ignoree si le type a change entre-temps
+          if (mounted && type == _typeVoyage) {
+            setState(() => listeHeures = heures);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  int _heureEnMinutes(String heure) {
+    final parts = heure.split(':');
+    final int h = int.tryParse(parts[0]) ?? 0;
+    final int m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    return h * 60 + m;
+  }
+
+  // Nombre de jours ouverts a la reservation (meme appel que Commande)
+  Future<void> _chargerNbJours() async {
+    try {
+      final response = await ApiClient.instance.post(
+        'datesDisponibles.php',
+        body: {'action': 'lire'},
+        timeout: const Duration(seconds: 8),
+      );
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true && mounted) {
+          final nbJours = (data['nbJours'] as num?)?.toInt() ?? 6;
+          final now = DateTime.now();
+          setState(() {
+            _derniereDate = DateTime.utc(
+              now.year,
+              now.month,
+              now.day + nbJours,
+            );
+          });
+        }
+      }
+    } catch (_) {
+      // Fallback deja initialise a +6 dans initState
+    }
+  }
+
+  void _changerType(String type) {
+    if (type == _typeVoyage) return;
+    setState(() {
+      _typeVoyage = type;
+      departSelectionne = null;
+      destinationSelectionnee = null;
+      heureSelectionne = null;
+      listeHeures = [];
+    });
+    _chargerHeures();
+  }
+
+  void _showRestrictedDialog() {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.warning, color: Colors.orange),
+            SizedBox(width: 8),
+            Text(
+              'Alerte',
+              style: TextStyle(
+                color: Colors.orange,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Votre profil est soumis à une restriction,\nveuillez contacter l\'administrateur ETV Mobile.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text(
+              'OK',
+              style: TextStyle(
+                color: Colors.orange,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Meme enchainement que _reserver() de l'accueil MVST, avec en plus la date
+  // et l'heure choisies ici, transmises a l'ecran Commande.
+  Future<void> _reserver() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_dateSelectionnee == null || heureSelectionne == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Veuillez choisir la date et l\'heure de départ.'),
+        ),
+      );
+      return;
+    }
+    if (!AuthService.estConnecte()) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const Login()),
+      );
+      return;
+    }
+
+    final String depart = departSelectionne!;
+    final String destination = destinationSelectionnee!;
+    final String type = _typeVoyage;
+    final DateTime date = _dateSelectionnee!;
+    final String heure = heureSelectionne!;
+
+    setState(() => _isLoading = true);
+    try {
+      final uid = AuthService.getUid()!;
+      final userRes = await ApiClient.instance.post(
+        'verifierUtilisateur.php',
+        body: {'idUtilisateur': uid},
+        timeout: const Duration(seconds: 10),
+      );
+      if (userRes.statusCode != 200 || !mounted) return;
+      final userData = json.decode(userRes.body);
+      if (userData['success'] == false) return;
+      if ((userData['points'] ?? 0) == 0) {
+        if (mounted) _showRestrictedDialog();
+        return;
+      }
+
+      final prixRes = await ApiClient.instance.post(
+        'getPrixDesTickets.php',
+        body: {'type': type},
+        timeout: const Duration(seconds: 10),
+      );
+      if (prixRes.statusCode != 200 || !mounted) return;
+      final prixData = json.decode(prixRes.body);
+      if (prixData['success'] != true) return;
+      prixDesBillets.clear();
+      for (final item in List<Map<String, dynamic>>.from(prixData['heures'])) {
+        prixDesBillets[item['axe']] = item['prix'];
+      }
+      final prix = prixDesBillets['$depart $destination'];
+      if (prix == null) throw Exception('Prix non trouvé');
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => Commande(
+            idUtilisateur: uid,
+            nom: userData['nom'] ?? '',
+            prenoms: userData['prenoms'] ?? '',
+            telephone: userData['telephone'] ?? '',
+            prixDuBillet: prix,
+            depart: depart,
+            destination: destination,
+            typeVoyage: type,
+            ongletOrigine: 0,
+            dateInitiale: date,
+            heureInitiale: heure,
+          ),
+        ),
+      ).then((_) {
+        if (mounted) _viderSelections();
+      });
+    } catch (e) {
+      if (mounted) afficherErreur(context, e);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _viderSelections() {
+    setState(() {
+      departSelectionne = null;
+      destinationSelectionnee = null;
+      _dateSelectionnee = null;
+      heureSelectionne = null;
+    });
+  }
+
   Future<DateTime?> _selectionDate(BuildContext context) async {
     try {
-      DateTime? choix = await showDatePicker(
+      return await showDatePicker(
         helpText: 'Sélectionner la date de départ',
         context: context,
-        firstDate: _dateDemainAccueil!,
-        lastDate: _dateApresDemainAccueil!,
+        firstDate: _premiereDate,
+        lastDate: _derniereDate,
       );
-      if (choix != null) {
-        setState(() {
-          _dateController.text = DateFormat(
-            'EEEE d MMMM y',
-            'fr_FR',
-          ).format(choix);
-          dateFormatee = DateFormat('EEEE_d_MMMM_y', 'fr_FR').format(choix);
-          idMois = DateFormat('MMMM', 'fr_FR').format(choix);
-          idMoisAnnee = DateFormat('MMMM_y', 'fr_FR').format(choix);
-          idAnnee = DateFormat('y', 'fr_FR').format(choix);
-        });
-      }
-      return choix;
     } catch (_) {
       return null;
     }
@@ -179,7 +329,6 @@ class _AccueilState extends State<Accueil> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final counterBloc = BlocProvider.of<BlocCompteur>(context);
 
     return ResponsiveBuilder(
       builder: (context, r) {
@@ -248,10 +397,11 @@ class _AccueilState extends State<Accueil> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 SizedBox(height: r.h(0.02)),
-                                _buildTrajetCard(c, counterBloc, cardHeight, r),
+                                _buildTypeVoyage(c, r),
+                                _buildTrajetCard(c, cardHeight, r),
                                 _buildDateCard(c, cardHeight, r),
                                 _buildHeureCard(c, cardHeight, r),
-                                _buildBoutons(c, counterBloc, r),
+                                _buildBoutons(c, r),
                                 _buildResume(c, r),
                                 SizedBox(height: r.h(0.015)),
                               ],
@@ -270,12 +420,67 @@ class _AccueilState extends State<Accueil> {
     );
   }
 
-  Widget _buildTrajetCard(
-    dynamic c,
-    BlocCompteur counterBloc,
-    double cardHeight,
-    Responsive r,
-  ) {
+  // Choix Standard / VIP (ajout par rapport a l'accueil ETV d'origine)
+  Widget _buildTypeVoyage(dynamic c, Responsive r) {
+    Widget choix(String type, String libelle, IconData icone) {
+      final bool actif = _typeVoyage == type;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(r.r(6)),
+          onTap: () => _changerType(type),
+          child: Container(
+            padding: EdgeInsets.symmetric(vertical: r.h(0.012)),
+            decoration: BoxDecoration(
+              color: actif ? c.couleurPrimaireA : Colors.transparent,
+              borderRadius: BorderRadius.circular(r.r(6)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icone,
+                  size: r.sp(18, min: 15, max: 21),
+                  color: actif ? Colors.white : c.couleurSecondaireA,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  libelle,
+                  style: TextStyle(
+                    fontFamily: 'Lora',
+                    fontWeight: FontWeight.bold,
+                    fontSize: r.sp(13, min: 11, max: 15),
+                    color: actif ? Colors.white : c.couleurSecondaireA,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0.8, 1.0, 0.8, 2),
+      child: Card(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(r.r(6)),
+          side: BorderSide(color: c.couleurSecondaireA),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(
+            children: [
+              choix('standard', 'Standard', Icons.airport_shuttle_sharp),
+              const SizedBox(width: 3),
+              choix('vip', 'VIP', Icons.airline_seat_recline_extra),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTrajetCard(dynamic c, double cardHeight, Responsive r) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(0.8, 1.0, 0.8, 2),
       child: SizedBox(
@@ -294,8 +499,8 @@ class _AccueilState extends State<Accueil> {
                 // Départ
                 Expanded(
                   child: FormField<String>(
-                    validator: (v) =>
-                        (v == null || v.isEmpty) ? 'Départ invalide' : null,
+                    validator: (_) =>
+                        departSelectionne == null ? 'Départ invalide' : null,
                     builder: (state) => Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,15 +519,11 @@ class _AccueilState extends State<Accueil> {
                           value: departSelectionne,
                           iconEnabledColor: c.couleurSecondaireA,
                           onChanged: (val) {
-                            if (val != destinationSelectionnee) {
-                              setState(() {
-                                departSelectionne = val;
-                                _mettreAJourDestinations();
-                                state.didChange(val);
-                              });
-                            } else {
-                              _verifierDepart();
-                            }
+                            setState(() {
+                              departSelectionne = val;
+                              destinationSelectionnee = null;
+                            });
+                            state.didChange(val);
                           },
                           items: listeDeparts
                               .map(
@@ -353,7 +554,7 @@ class _AccueilState extends State<Accueil> {
                 // Destination
                 Expanded(
                   child: FormField<String>(
-                    validator: (v) => (v == null || v.isEmpty)
+                    validator: (_) => destinationSelectionnee == null
                         ? 'Destination invalide'
                         : null,
                     builder: (state) => Column(
@@ -375,11 +576,10 @@ class _AccueilState extends State<Accueil> {
                           iconEnabledColor: c.couleurSecondaireA,
                           onChanged: departSelectionne == null
                               ? null
-                              : (val) => setState(() {
-                                  destinationSelectionnee = val;
+                              : (val) {
+                                  setState(() => destinationSelectionnee = val);
                                   state.didChange(val);
-                                  _verifierDestination();
-                                }),
+                                },
                           items: listeDestinations
                               .map(
                                 (v) => DropdownMenuItem(
@@ -423,7 +623,7 @@ class _AccueilState extends State<Accueil> {
       child: GestureDetector(
         onTap: () async {
           final d = await _selectionDate(context);
-          if (d != null) setState(() => _dateSelectionnee = d);
+          if (d != null && mounted) setState(() => _dateSelectionnee = d);
         },
         child: SizedBox(
           height: cardHeight,
@@ -530,7 +730,7 @@ class _AccueilState extends State<Accueil> {
     );
   }
 
-  Widget _buildBoutons(dynamic c, BlocCompteur counterBloc, Responsive r) {
+  Widget _buildBoutons(dynamic c, Responsive r) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Wrap(
@@ -541,53 +741,7 @@ class _AccueilState extends State<Accueil> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: ElevatedButton(
-              onPressed: _isLoading
-                  ? null
-                  : () async {
-                      if (!_formKey.currentState!.validate()) return;
-                      setState(() => _isLoading = true);
-                      counterBloc.add(EventInitialise());
-                      listeDesPlacesChoisies.clear();
-                      try {
-                        final user = FirebaseAuth.instance.currentUser;
-                        if (user != null) {
-                          final data = await _informationsUtilisateur();
-                          if (data == null) return;
-                          setState(() {
-                            userData = data;
-                            _nomController.text =
-                                "${data['nom']} ${data['prenoms']}";
-                            _contactController.text = data['telephone'];
-                          });
-                          await _recuperationAffectationPrix();
-                          final cle =
-                              "$departSelectionne $destinationSelectionnee";
-                          if (prixDesBillets.containsKey(cle)) {
-                            prix = prixDesBillets[cle];
-                            _afficherConfirmation();
-                          } else {
-                            throw Exception('Axe non configuré');
-                          }
-                        } else {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const Login()),
-                          );
-                        }
-                      } catch (_) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'L\'axe sélectionné n\'est pas configuré',
-                              ),
-                            ),
-                          );
-                        }
-                      } finally {
-                        if (mounted) setState(() => _isLoading = false);
-                      }
-                    },
+              onPressed: _isLoading ? null : _reserver,
               style: ElevatedButton.styleFrom(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(r.r(6)),
@@ -635,14 +789,8 @@ class _AccueilState extends State<Accueil> {
   }
 
   void _rafraichir() {
-    setState(() {
-      departSelectionne = null;
-      destinationSelectionnee = null;
-      _dateSelectionnee = null;
-      heureSelectionne = null;
-      _dateController.clear();
-      chargerLesListes();
-    });
+    _viderSelections();
+    chargerLesListes();
   }
 
   Widget _buildResume(dynamic c, Responsive r) {
@@ -724,288 +872,8 @@ class _AccueilState extends State<Accueil> {
           .map((h) => PopupMenuItem<String>(value: h, child: Text(h)))
           .toList(),
     );
-    if (selectedHour != null) setState(() => heureSelectionne = selectedHour);
-  }
-
-  void _afficherConfirmation() {
-    final c = Config.colors;
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(
-          "Confirmez votre trajet",
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: c.couleurPrimaireA,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _rowConfirmation('Départ : ', departSelectionne),
-              const SizedBox(height: 8),
-              _rowConfirmation('Destination : ', destinationSelectionnee),
-              const SizedBox(height: 8),
-              _rowConfirmation('Tarif : ', '$prix f'),
-              const SizedBox(height: 8),
-              _rowConfirmation('Date de départ : ', _dateController.text),
-              const SizedBox(height: 8),
-              _rowConfirmation('Heure de départ : ', heureSelectionne),
-              Row(
-                children: [
-                  const Text(
-                    'Passager : ',
-                    style: TextStyle(
-                      fontFamily: 'Lora',
-                      color: Color.fromARGB(213, 158, 158, 158),
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Expanded(
-                    child: _construireTextField(
-                      controller: _nomController,
-                      validator: (v) => (v == null || v.isEmpty)
-                          ? 'Veuillez entrer votre nom'
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  const Text(
-                    'Téléphone : ',
-                    style: TextStyle(
-                      fontFamily: 'Lora',
-                      color: Color.fromARGB(213, 158, 158, 158),
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Expanded(
-                    child: _construireTextField(
-                      controller: _contactController,
-                      keyboardType: TextInputType.phone,
-                      validator: (v) => (v == null || v.isEmpty)
-                          ? 'Veuillez entrer votre téléphone'
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'Annuler',
-                  style: TextStyle(color: c.couleurSecondaireA),
-                ),
-              ),
-              TextButton(
-                onPressed: () async {
-                  if (_isLoading) return;
-                  setState(() => _isLoading = true);
-                  context.read<BlocCompteur>().add(EventInitialise());
-                  final user = FirebaseAuth.instance.currentUser;
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ChoixPlaces(
-                        idDate: dateFormatee!,
-                        id: user!.uid,
-                        depart: departSelectionne!,
-                        destination: destinationSelectionnee!,
-                        nom: _nomController.text,
-                        contact: _contactController.text,
-                        date: _dateController.text,
-                        heure: heureSelectionne!,
-                        prixDuBillet: prix!,
-                        mois: idMois!,
-                        moisAnnee: idMoisAnnee!,
-                        annee: idAnnee!,
-                        typeVoyage: 'standard',
-                      ),
-                    ),
-                  );
-                  setState(() => _isLoading = false);
-                },
-                child: Text(
-                  'OK',
-                  style: TextStyle(color: c.couleurSecondaireA),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _rowConfirmation(String label, String? valeur) {
-    return Row(
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'Lora',
-            color: Color.fromARGB(213, 158, 158, 158),
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Text(
-              valeur ?? '',
-              style: const TextStyle(fontFamily: 'Lora'),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _mettreAJourDestinations() {
-    if (departSelectionne != null &&
-        destinationSelectionnee == departSelectionne) {
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: Center(
-            child: Text(
-              'Attention',
-              style: TextStyle(color: Config.colors.couleurPrimaireA),
-            ),
-          ),
-          content: const Text(
-            'La destination ne peut pas être identique au départ.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'OK',
-                style: TextStyle(color: Config.colors.couleurSecondaireA),
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      setState(() {
-        if (departSelectionne != null) {
-          recupererDestinationsDesAxes(
-            departSelectionne!,
-          ).then((v) => setState(() => listeDestinations = v));
-        } else {
-          chargerLesListes();
-        }
-      });
+    if (selectedHour != null && mounted) {
+      setState(() => heureSelectionne = selectedHour);
     }
   }
-
-  void _verifierDestination() {
-    if (destinationSelectionnee == departSelectionne) {
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: Center(
-            child: Text(
-              'Attention',
-              style: TextStyle(color: Config.colors.couleurPrimaireA),
-            ),
-          ),
-          content: const Text(
-            'La destination ne peut pas être identique au départ.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  departSelectionne = null;
-                  destinationSelectionnee = null;
-                  chargerLesListes();
-                });
-                Navigator.of(context).pop();
-              },
-              child: Text(
-                'OK',
-                style: TextStyle(color: Config.colors.couleurSecondaireA),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-  }
-
-  void _verifierDepart() {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Center(
-          child: Text(
-            'Attention',
-            style: TextStyle(color: Config.colors.couleurPrimaireA),
-          ),
-        ),
-        content: const Text(
-          'Le départ et la destination ne peuvent pas être identiques.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              setState(() {
-                destinationSelectionnee = null;
-                chargerLesListes();
-              });
-              Navigator.of(context).pop();
-            },
-            child: Text(
-              'OK',
-              style: TextStyle(color: Config.colors.couleurSecondaireA),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-TextFormField _construireTextField({
-  required TextEditingController controller,
-  TextInputType keyboardType = TextInputType.text,
-  required String? Function(String?) validator,
-}) {
-  return TextFormField(
-    style: const TextStyle(fontFamily: 'Lora', fontSize: 14),
-    controller: controller,
-    keyboardType: keyboardType,
-    decoration: InputDecoration(
-      labelStyle: TextStyle(
-        fontWeight: FontWeight.bold,
-        color: Config.colors.bleuFonce,
-      ),
-      enabledBorder: const UnderlineInputBorder(),
-      focusedBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: Config.colors.couleurSecondaireA),
-      ),
-      border: UnderlineInputBorder(
-        borderSide: BorderSide(color: Config.colors.bleuFonce),
-      ),
-    ),
-    validator: validator,
-  );
 }

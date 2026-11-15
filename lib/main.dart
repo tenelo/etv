@@ -1,4 +1,3 @@
-import 'dart:isolate';
 import 'dart:math';
 import 'dart:ui';
 
@@ -15,12 +14,16 @@ import 'package:etv/screens/home.dart';
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/config/config.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-
 import 'package:etv/firebase_options.dart';
+import 'package:etv/mes_services/auth_service.dart';
+import 'package:etv/mes_services/fcm_service.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/screens/termesDutilisation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+final GlobalKey<NavigatorState> navigatorKeyClient =
+    GlobalKey<NavigatorState>();
+final c = Config.colors;
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -30,6 +33,7 @@ void main() async {
   ]);
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await FcmService.initialiser();
   await Config.chargerTheme();
 
   FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
@@ -49,36 +53,21 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
-  late ReceivePort receivePort;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _isolationDeTaches();
-  }
-
-  Future<void> _isolationDeTaches() async {
-    receivePort = ReceivePort();
-    try {
-      await Isolate.spawn(_tachesArrierePlan, receivePort.sendPort);
-    } catch (e) {}
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    receivePort.close();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      suppressionPlacesTemporaires();
-    }
   }
 
   @override
@@ -87,9 +76,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       create: (context) => BlocCompteur(),
       child: MaterialApp(
         title: 'ETV',
+        navigatorKey: navigatorKeyClient,
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Config.colors.bleuFonce),
+          colorScheme: ColorScheme.fromSeed(seedColor: c.bleuFonce),
           useMaterial3: true,
         ),
         localizationsDelegates: const [
@@ -140,72 +130,45 @@ class MonSplashScreen extends StatefulWidget {
   State<MonSplashScreen> createState() => _MonSplashScreenState();
 }
 
-class _MonSplashScreenState extends State<MonSplashScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _fontSizeAnimation;
-
+class _MonSplashScreenState extends State<MonSplashScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..forward();
-    _fontSizeAnimation = Tween<double>(
-      begin: 20.0,
-      end: 60.0,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
     _navigateBasedOnTermsAcceptance();
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
   Future<void> _navigateBasedOnTermsAcceptance() async {
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) _checkTermsAcceptance(context);
+    await Future.delayed(const Duration(milliseconds: 1800));
+    _checkTermsAcceptance(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 360;
-    final logoFontSize = (screenWidth * 0.13).clamp(32.0, 60.0);
-
     return Scaffold(
-      backgroundColor: c.couleurPrimaireB,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedBuilder(
-              animation: _fontSizeAnimation,
-              builder: (context, child) {
-                return Text(
+            Container(
+              width: 120.0,
+              height: 120.0,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: c.bleuFonce2, width: 2.10),
+              ),
+              child: Center(
+                child: Text(
                   'ETV',
                   style: TextStyle(
-                    wordSpacing: isSmallScreen ? 8.0 : 15.0,
-                    letterSpacing: isSmallScreen ? 2.5 : 5.0,
-                    fontSize: isSmallScreen
-                        ? logoFontSize * 0.9
-                        : _fontSizeAnimation.value,
-                    fontFamily: 'Playfair Display',
-                    color: c.couleurSecondaireA,
+                    color: c.bleuFonce2,
+                    fontSize: 24,
+                    fontFamily: 'Lobster',
                   ),
-                );
-              },
+                ),
+              ),
             ),
-            SizedBox(height: isSmallScreen ? 24 : 40),
-            SpinKitSpinningLines(
-              itemCount: 5,
-              lineWidth: 4,
-              color: c.couleurSecondaireA,
-            ),
+            const SizedBox(height: 30),
+            SpinKitThreeBounce(color: c.bleuFonce2),
           ],
         ),
       ),
@@ -227,6 +190,21 @@ Future<void> _checkTermsAcceptance(BuildContext ctx) async {
     return;
   }
 
+  // Priorité au token Laravel : s'il est présent, l'utilisateur est
+  // connecté, quel que soit l'état de la session Firebase (en cours de
+  // migration) — voir AuthService.
+  await AuthService.chargerDepuisStorage();
+  if (AuthService.estConnecte()) {
+    if (ctx.mounted) {
+      Navigator.of(
+        ctx,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => const Home()));
+    }
+    return;
+  }
+
+  // Repli : pas de token (utilisateur pas encore migré sur le login
+  // Laravel) — ancien comportement basé sur la session Firebase, inchangé.
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) {
     if (ctx.mounted) {
@@ -258,11 +236,4 @@ Future<void> _checkTermsAcceptance(BuildContext ctx) async {
       ctx,
     ).pushReplacement(MaterialPageRoute(builder: (_) => const Home()));
   }
-}
-
-// ── Tâches en arrière-plan ─────────────────────────────────────────────────────
-void _tachesArrierePlan(SendPort sendPort) async {
-  try {
-    await suppressionPlacesTemporaires();
-  } catch (e) {}
 }

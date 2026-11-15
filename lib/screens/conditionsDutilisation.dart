@@ -42,14 +42,14 @@ class ConditionsDUtilisation extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       TextSpan(text: """
-\n\nLa prestation fournie dans le cadre de l’application « TICKETS ETV» s’adresse aux personnes souhaitant effectuer un déplacement urbain en véhicule motorisé ; elle consiste précisément à mettre à leur disposition une application de réservation et paiement de titre de transport valides pour les compagnies ivoirienne ETV. 
-Les présentes conditions générales ont pour objet de définir les conditions d’utilisation de l’application et les conditions de réalisation de la prestation, acceptées par le client et les prestataires ETV."""),
+\n\nLa prestation fournie dans le cadre de l’application « Tickets ETV» s’adresse aux personnes souhaitant effectuer un déplacement urbain en véhicule motorisé ; elle consiste précisément à mettre à leur disposition une application de réservation et paiement de titre de transport valides pour les compagnies ivoirienne ETV et AHT. 
+Les présentes conditions générales ont pour objet de définir les conditions d’utilisation de l’application et les conditions de réalisation de la prestation, acceptées par le client et les prestataires ETV et AHT."""),
                       TextSpan(
                         text: "\n\nArticle 2 : Définitions",
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       TextSpan(text: """
-\n\n« Application » désigne l’application mobile «TICKETS ETV», éditée par la société ivoirienne NEKS-TECHNOLOGY pour le compte des compagnies de transport ETV et installée sur le téléphone mobile du client, à l’initiative de ce dernier.
+\n\n« Application » désigne l’application mobile «Tickets ETV», éditée par la société ivoirienne NEKS-TECHNOLOGY pour le compte des compagnies de transport ETV et AHT et installée sur le téléphone mobile du client, à l’initiative de ce dernier.
 « Chauffeur » désigne le conducteur du véhicule réalisant effectivement le trajet commandé par le Client.
                       
 « Client » désigne toute personne utilisant l’application afin de réserver et payer un titre de transport valide pour les compagnies ETV et AHT pour un trajet déterminé.

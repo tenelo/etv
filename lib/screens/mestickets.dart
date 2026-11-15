@@ -1,13 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/main.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/screens/detailsTickets.dart';
+import 'package:etv/services/api_client.dart';
 import 'package:ticket_material/ticket_material.dart';
 
 class MesTickets extends StatefulWidget {
@@ -72,17 +71,15 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
 
   Future<void> _chargerPage(int offset) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$kBaseUrl/recuperation_mes_tickets.php'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'idUtilisateur': widget.idUtilisateur,
-              'offset': offset,
-              'limit': _pas,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.post(
+        'recuperation_mes_tickets.php',
+        body: {
+          'idUtilisateur': widget.idUtilisateur,
+          'offset': offset,
+          'limit': _pas,
+        },
+        timeout: const Duration(seconds: 10),
+      );
 
       if (!mounted) return;
 
@@ -130,7 +127,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
+    final sw = MediaQuery.of(context).size.width;
 
     if (_chargement && _tickets.isEmpty) {
       return Scaffold(
@@ -181,7 +178,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              SizedBox(height: r.h(0.3)),
+              SizedBox(height: MediaQuery.of(context).size.height * 0.3),
               Column(
                 children: [
                   Icon(
@@ -223,7 +220,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
           child: ListView.builder(
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: r.w(0.04), vertical: 12),
+            padding: EdgeInsets.symmetric(horizontal: sw * 0.04, vertical: 12),
             itemCount: _tickets.length + (_toutCharge ? 0 : 1),
             itemBuilder: (context, index) {
               if (index == _tickets.length) {
@@ -256,7 +253,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                   isVip: isVip,
                   isActif: isActif,
                   typeVoyage: typeVoyage,
-                  r: r,
+                  screenWidth: sw,
                 ),
               );
             },
@@ -272,7 +269,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
     required bool isVip,
     required bool isActif,
     required String typeVoyage,
-    required Responsive r,
+    required double screenWidth,
   }) {
     final c = Config.colors;
     final bool isDatePassed = _isTicketDatePassed(ticket['date']);
@@ -321,9 +318,9 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
     );
 
     return TicketMaterial(
-      height: r.w(0.28),
+      height: screenWidth * 0.28,
       colorBackground: cardBg,
-      radiusBorder: r.r(14, min: 11, max: 17),
+      radiusBorder: 14,
       flexLefSize: 72,
       flexMaskSize: 6,
       flexRightSize: 22,
@@ -332,8 +329,8 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
       tapHandler: ouvrirDetails,
       leftChild: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: r.w(0.036),
-          vertical: r.w(0.026),
+          horizontal: screenWidth * 0.036,
+          vertical: screenWidth * 0.026,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,7 +343,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                   style: TextStyle(
                     color: accentColor,
                     fontWeight: FontWeight.bold,
-                    fontSize: r.sp(14, min: 11, max: 17),
+                    fontSize: screenWidth * 0.036,
                   ),
                 ),
                 Padding(
@@ -363,7 +360,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                     style: TextStyle(
                       color: accentColor,
                       fontWeight: FontWeight.bold,
-                      fontSize: r.sp(14, min: 11, max: 17),
+                      fontSize: screenWidth * 0.036,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -377,9 +374,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                     ),
                     decoration: BoxDecoration(
                       color: couleurBadgeVip,
-                      borderRadius: BorderRadius.circular(
-                        r.r(8, min: 6, max: 10),
-                      ),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Text(
                       '★ VIP',
@@ -406,7 +401,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                     ticket['date'],
                     style: TextStyle(
                       color: subTextColor,
-                      fontSize: r.sp(11, min: 9, max: 13),
+                      fontSize: screenWidth * 0.029,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -426,7 +421,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                   style: TextStyle(
                     color: textColor,
                     fontWeight: FontWeight.bold,
-                    fontSize: r.sp(11, min: 9, max: 13),
+                    fontSize: screenWidth * 0.030,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -441,7 +436,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                   style: TextStyle(
                     color: textColor,
                     fontWeight: FontWeight.bold,
-                    fontSize: r.sp(11, min: 9, max: 13),
+                    fontSize: screenWidth * 0.030,
                   ),
                 ),
               ],
@@ -459,7 +454,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
               style: TextStyle(
                 color: accentColor,
                 fontFamily: 'Lobster',
-                fontSize: r.sp(18, min: 15, max: 21),
+                fontSize: screenWidth * 0.048,
               ),
             ),
             const SizedBox(height: 8),
@@ -467,10 +462,10 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: accentColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(r.r(20, min: 16, max: 24)),
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: isVip ? vertVip : accentColor,
-                  width: r.r(0.8, min: 0.6, max: 1.0),
+                  width: 0.8,
                 ),
               ),
               child: Text(

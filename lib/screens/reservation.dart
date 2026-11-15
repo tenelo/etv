@@ -2,13 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:http/http.dart' as http;
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:etv/services/api_client.dart';
 
 class Reservation extends StatefulWidget {
   const Reservation({
@@ -30,6 +28,7 @@ class Reservation extends StatefulWidget {
     required this.depart,
     // Par défaut, le type de voyage est 'standard'. Si c'est une réservation VIP, il faut passer 'vip' lors de la création de l'instance.
     this.typeVoyage = 'standard',
+    this.documentId,
   });
 
   final String idDate;
@@ -48,6 +47,7 @@ class Reservation extends StatefulWidget {
   final String moisAnnee;
   final String annee;
   final String typeVoyage;
+  final String? documentId;
 
   @override
   State<Reservation> createState() => _ReservationState();
@@ -56,49 +56,279 @@ class Reservation extends StatefulWidget {
 class _ReservationState extends State<Reservation> {
   bool _isLoading = false;
   bool _isNavigating = false;
-  late io.Socket _socket;
 
   bool get _isVip => widget.typeVoyage == 'vip';
 
   @override
-  void initState() {
-    super.initState();
-    _connecterSocket();
-  }
-
-  @override
   void dispose() {
-    _socket.disconnect();
-    _socket.dispose();
     if (!_isNavigating) _nettoyer();
     super.dispose();
-  }
-
-  void _connecterSocket() {
-    _socket = io.io(
-      kBaseUrl,
-      io.OptionBuilder()
-          .setTransports(['websocket'])
-          .disableAutoConnect()
-          .build(),
-    );
-    _socket.connect();
   }
   // dans le payload, on envoie un documentId unique pour chaque réservation, basé sur le trajet, la date, l'heure et l'idDate. Cela permettra aux admins de suivre les réservations en temps réel et d'identifier facilement chaque ticket acheté.
   // typeVoyage est envoyé pour différencier les réservations VIP des standard, ce qui peut être utile pour les statistiques et la gestion des places.
   // par defaut, le statut est 'valide' et l'etatScanne est 'nonScanné', ce qui correspond à une réservation fraîchement confirmée. Ces champs pourront être mis à jour plus tard par les admins lors du processus de validation et de scan des tickets.
   // le typeVoyage par défaut est 'standard',
 
+  Future<bool> _afficherConfirmation() async {
+    final c = Config.colors;
+    final bool vip = _isVip;
+    final Color accent = vip ? const Color(0xFFFFC107) : c.homeButtonPrimary;
+    final int total = widget.prixUnitaire * widget.nombreDeTicket;
+    final String totalFmt = total.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]} ',
+    );
+
+    final resultat = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Container(
+            decoration: BoxDecoration(
+              color: c.homeCardBackground,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // En-tete degrade
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: vip
+                          ? [const Color(0xFFFFC107), const Color(0xFFFF8F00)]
+                          : [c.homeHeaderTop, c.homeButtonPrimary],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          vip ? '★ VIP' : 'STANDARD',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              widget.depart,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 10),
+                            child: Icon(
+                              Icons.arrow_forward_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              widget.destination,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${widget.date} · ${formaterHeure(widget.heure)} h',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Corps
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                  child: Column(
+                    children: [
+                      //_ligneRecap(c, Icons.person_outline_rounded, 'Passager', widget.nom),
+                      const SizedBox(height: 12),
+                      _ligneRecap(
+                        c,
+                        Icons.confirmation_number_outlined,
+                        'Tickets',
+                        '${widget.nombreDeTicket}',
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        height: 1,
+                        color: c.homeTextPrimary.withValues(alpha: 0.08),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Total',
+                            style: TextStyle(
+                              color: c.homeTextPrimary.withValues(alpha: 0.6),
+                              fontSize: 14,
+                            ),
+                          ),
+                          Text(
+                            '$totalFmt FCFA',
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                // Boutons
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: c.homeTextPrimary.withValues(alpha: 0.2),
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            'Annuler',
+                            style: TextStyle(
+                              color: c.homeTextPrimary.withValues(alpha: 0.7),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: vip
+                                ? Colors.black87
+                                : Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Valider',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return resultat == true;
+  }
+
+  Widget _ligneRecap(dynamic c, IconData icon, String label, String valeur) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: c.homeButtonPrimary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: c.homeButtonPrimary, size: 18),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: TextStyle(
+            color: c.homeTextPrimary.withValues(alpha: 0.5),
+            fontSize: 13,
+          ),
+        ),
+        const Spacer(),
+        Flexible(
+          child: Text(
+            valeur,
+            style: TextStyle(
+              color: c.homeTextPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _confirmerReservation() async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
 
-    final url = Uri.parse('$kBaseUrl/ajouterTickets.php');
-
     try {
       final payload = {
         'documentId':
-            '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h',
+            (widget.documentId != null && widget.documentId!.isNotEmpty)
+                ? widget.documentId!
+                : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h',
         'idUtilisateur': widget.id,
         'nom': widget.nom,
         'telephone': widget.contact,
@@ -114,38 +344,17 @@ class _ReservationState extends State<Reservation> {
         'typeVoyage': widget.typeVoyage,
       };
 
-      final response = await http
-          .post(
-            url,
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode(payload),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.post(
+        'ajouterTickets.php',
+        body: payload,
+        timeout: const Duration(seconds: 10),
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
 
         if (data['success'] == true) {
           listeDeVerification.clear();
-
-          // ── Notifier les admins en temps réel ────────────────────────────
-          final documentId =
-              '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h';
-
-          _socket.emit('rejoindre_room', {
-            'depart': widget.depart,
-            'destination': widget.destination,
-            'date': widget.idDate,
-            'heure': widget.heure,
-          });
-
-          _socket.emit('place_achetee', {
-            'documentId': documentId,
-            'depart': widget.depart,
-            'destination': widget.destination,
-            'date': widget.idDate,
-            'heure': widget.heure,
-          });
 
           if (mounted) {
             final bloc = BlocProvider.of<BlocCompteur>(context);
@@ -205,6 +414,8 @@ class _ReservationState extends State<Reservation> {
     );
   }
 
+  // Ne libere PAS les places cote serveur : cette responsabilite est geree
+  // par ChoixPlaces/ChoixPlacesVip (plus bas dans la pile de navigation).
   Future<void> _nettoyer() async {
     listeDeVerification.clear();
   }
@@ -212,7 +423,7 @@ class _ReservationState extends State<Reservation> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
+    final double screenW = MediaQuery.of(context).size.width;
 
     final Color headerTop = _isVip
         ? c.authButtonDisabled
@@ -235,7 +446,7 @@ class _ReservationState extends State<Reservation> {
           slivers: [
             // ── AppBar ──────────────────────────────────────────────────────
             SliverAppBar(
-              expandedHeight: r.h(0.22),
+              expandedHeight: 180,
               pinned: true,
               backgroundColor: headerBot,
               iconTheme: IconThemeData(color: c.homeAccent),
@@ -260,13 +471,13 @@ class _ReservationState extends State<Reservation> {
                               ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFFD700),
-                                borderRadius: BorderRadius.circular(r.r(20)),
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              child: Text(
+                              child: const Text(
                                 '★ VIP',
                                 style: TextStyle(
-                                  color: const Color(0xFF12122A),
-                                  fontSize: r.sp(11, min: 9, max: 13),
+                                  color: Color(0xFF12122A),
+                                  fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -280,7 +491,7 @@ class _ReservationState extends State<Reservation> {
                                   color: _isVip
                                       ? const Color(0xFFFFD700)
                                       : Colors.white,
-                                  fontSize: r.sp(21, min: 17, max: 25),
+                                  fontSize: screenW * 0.055,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -293,7 +504,7 @@ class _ReservationState extends State<Reservation> {
                                   color: _isVip
                                       ? const Color(0xFFFFD700)
                                       : Colors.white,
-                                  size: r.sp(20, min: 16, max: 24),
+                                  size: 20,
                                 ),
                               ),
                               Flexible(
@@ -303,7 +514,7 @@ class _ReservationState extends State<Reservation> {
                                     color: _isVip
                                         ? const Color(0xFFFFD700)
                                         : Colors.white,
-                                    fontSize: r.sp(21, min: 17, max: 25),
+                                    fontSize: screenW * 0.055,
                                     fontWeight: FontWeight.bold,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -318,28 +529,28 @@ class _ReservationState extends State<Reservation> {
                               Icon(
                                 Icons.calendar_today_outlined,
                                 color: Colors.white.withValues(alpha: 0.65),
-                                size: r.sp(13, min: 11, max: 15),
+                                size: 13,
                               ),
                               const SizedBox(width: 5),
                               Text(
                                 widget.date,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: r.sp(12, min: 10, max: 14),
+                                  fontSize: 12,
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Icon(
                                 Icons.access_time_outlined,
                                 color: Colors.white.withValues(alpha: 0.65),
-                                size: r.sp(13, min: 11, max: 15),
+                                size: 13,
                               ),
                               const SizedBox(width: 5),
                               Text(
                                 '${formaterHeure(widget.heure)} h',
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: r.sp(12, min: 10, max: 14),
+                                  fontSize: 12,
                                 ),
                               ),
                             ],
@@ -355,20 +566,20 @@ class _ReservationState extends State<Reservation> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: r.w(0.05),
+                  horizontal: screenW * 0.05,
                   vertical: 20,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // ── Récapitulatif ─────────────────────────────────────────
-                    _sectionLabel('Récapitulatif', c, r),
+                    _sectionLabel('Récapitulatif', c),
                     const SizedBox(height: 10),
                     Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
                         color: c.homeCardBackground,
-                        borderRadius: BorderRadius.circular(r.r(18)),
+                        borderRadius: BorderRadius.circular(18),
                         boxShadow: [
                           BoxShadow(
                             color: accentColor.withValues(alpha: 0.08),
@@ -384,7 +595,6 @@ class _ReservationState extends State<Reservation> {
                             'Passager',
                             widget.nom,
                             c,
-                            r,
                             isFirst: true,
                           ),
                           _divider(c),
@@ -393,7 +603,6 @@ class _ReservationState extends State<Reservation> {
                             'Contact',
                             widget.contact,
                             c,
-                            r,
                           ),
                           _divider(c),
                           _recapLigne(
@@ -401,7 +610,6 @@ class _ReservationState extends State<Reservation> {
                             'Ticket(s)',
                             '${widget.nombreDeTicket} ticket${widget.nombreDeTicket > 1 ? 's' : ''}',
                             c,
-                            r,
                           ),
                           _divider(c),
                           _recapLigne(
@@ -411,7 +619,6 @@ class _ReservationState extends State<Reservation> {
                             'Classe',
                             _isVip ? '★ VIP' : 'Standard',
                             c,
-                            r,
                             valueColor: _isVip ? const Color(0xFFFFD700) : null,
                           ),
                           _divider(c),
@@ -424,16 +631,16 @@ class _ReservationState extends State<Reservation> {
                             child: Row(
                               children: [
                                 Container(
-                                  width: r.r(36, min: 30, max: 42),
-                                  height: r.r(36, min: 30, max: 42),
+                                  width: 36,
+                                  height: 36,
                                   decoration: BoxDecoration(
                                     color: accentColor.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(r.r(10)),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Icon(
                                     Icons.receipt_outlined,
                                     color: accentColor,
-                                    size: r.sp(18, min: 15, max: 21),
+                                    size: 18,
                                   ),
                                 ),
                                 const SizedBox(width: 14),
@@ -443,7 +650,7 @@ class _ReservationState extends State<Reservation> {
                                     style: TextStyle(
                                       color: c.homeTextPrimary,
                                       fontWeight: FontWeight.bold,
-                                      fontSize: r.sp(14, min: 11, max: 17),
+                                      fontSize: 14,
                                     ),
                                   ),
                                 ),
@@ -452,7 +659,7 @@ class _ReservationState extends State<Reservation> {
                                   style: TextStyle(
                                     color: accentColor,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: r.sp(17, min: 14, max: 20),
+                                    fontSize: 17,
                                   ),
                                 ),
                               ],
@@ -469,10 +676,15 @@ class _ReservationState extends State<Reservation> {
         ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         floatingActionButton: Container(
-          margin: EdgeInsets.symmetric(horizontal: r.w(0.05)),
-          width: r.w(0.90),
+          margin: EdgeInsets.symmetric(horizontal: screenW * 0.05),
+          width: screenW,
           child: FilledButton.icon(
-            onPressed: _isLoading ? null : _confirmerReservation,
+            onPressed: _isLoading
+                ? null
+                : () async {
+                    final ok = await _afficherConfirmation();
+                    if (ok) await _confirmerReservation();
+                  },
             icon: _isLoading
                 ? const SizedBox(
                     width: 18,
@@ -482,18 +694,12 @@ class _ReservationState extends State<Reservation> {
                       strokeWidth: 2,
                     ),
                   )
-                : Icon(
-                    Icons.check_circle_outline_rounded,
-                    size: r.sp(20, min: 16, max: 24),
-                  ),
+                : const Icon(Icons.check_circle_outline_rounded, size: 20),
             label: Text(
               _isLoading
                   ? 'Confirmation en cours...'
                   : 'Confirmer la réservation',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: r.sp(15, min: 12, max: 18),
-              ),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             style: FilledButton.styleFrom(
               backgroundColor: _isLoading
@@ -502,7 +708,7 @@ class _ReservationState extends State<Reservation> {
               foregroundColor: _isVip ? const Color(0xFF12122A) : Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(r.r(16)),
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
           ),
@@ -569,8 +775,7 @@ class _ReservationState extends State<Reservation> {
     IconData icon,
     String label,
     String value,
-    dynamic c,
-    Responsive r, {
+    dynamic c, {
     bool isFirst = false,
     Color? valueColor,
   }) {
@@ -578,23 +783,19 @@ class _ReservationState extends State<Reservation> {
       padding: EdgeInsets.only(top: isFirst ? 4 : 0),
       child: ListTile(
         leading: Container(
-          width: r.r(36, min: 30, max: 42),
-          height: r.r(36, min: 30, max: 42),
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
             color: Config.colors.homeButtonPrimary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(r.r(10)),
+            borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(
-            icon,
-            color: Config.colors.homeButtonPrimary,
-            size: r.sp(18, min: 15, max: 21),
-          ),
+          child: Icon(icon, color: Config.colors.homeButtonPrimary, size: 18),
         ),
         title: Text(
           label,
           style: TextStyle(
             color: c.homeTextPrimary.withValues(alpha: 0.45),
-            fontSize: r.sp(11, min: 9, max: 13),
+            fontSize: 11,
           ),
         ),
         subtitle: Text(
@@ -602,7 +803,7 @@ class _ReservationState extends State<Reservation> {
           style: TextStyle(
             color: valueColor ?? c.homeTextPrimary,
             fontWeight: FontWeight.w600,
-            fontSize: r.sp(14, min: 11, max: 17),
+            fontSize: 14,
           ),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -618,11 +819,11 @@ class _ReservationState extends State<Reservation> {
     color: c.homeTextPrimary.withValues(alpha: 0.07),
   );
 
-  Widget _sectionLabel(String text, dynamic c, Responsive r) => Text(
+  Widget _sectionLabel(String text, dynamic c) => Text(
     text.toUpperCase(),
     style: TextStyle(
       color: c.homeTextPrimary.withValues(alpha: 0.45),
-      fontSize: r.sp(11, min: 9, max: 13),
+      fontSize: 11,
       fontWeight: FontWeight.w600,
       letterSpacing: 1.1,
     ),

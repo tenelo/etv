@@ -9,7 +9,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:etv/authentification/connection.dart';
 import 'package:etv/authentification/pin_forgot.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
+import 'package:etv/mes_services/auth_service.dart';
 import 'package:etv/models/clavier_numerique.dart';
 import 'package:etv/screens/home.dart';
 
@@ -435,8 +435,7 @@ class _PinUnlockState extends State<PinUnlock> {
     );
 
     if (confirmer == true) {
-      await FirebaseAuth.instance.signOut();
-      await _storage.deleteAll();
+      await AuthService.deconnexion();
       if (mounted) {
         Navigator.pushAndRemoveUntil(
           context,
@@ -450,40 +449,40 @@ class _PinUnlockState extends State<PinUnlock> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
+    final sw = MediaQuery.of(context).size.width;
+    final sh = MediaQuery.of(context).size.height;
+    // Facteur d'échelle basé sur une hauteur de référence (iPhone SE = 667px)
+    final scale = (sh / 667).clamp(0.75, 1.4);
 
     return Scaffold(
       backgroundColor: c.authBackground,
       resizeToAvoidBottomInset: false,
       body: SafeArea(
-        child: ResponsiveBuilder(
-          builder: (context, r) {
-            // Espacement vertical proportionnel utilisé pour le padding du
-            // scroll et retranché de la hauteur minimale du contenu.
-            final verticalPad = r.r(12, min: 9, max: 17);
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(vertical: verticalPad),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: r.height - verticalPad * 2,
-                ),
-                child: Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: EdgeInsets.symmetric(vertical: 12 * scale),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight - 24 * scale,
+              ),
+              child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                 // ── Logo ──────────────────────────────────────────────
-                _Logo(colors: c, r: r),
-                SizedBox(height: r.r(16, min: 12, max: 22)),
+                _Logo(colors: c, sw: sw, scale: scale),
+                SizedBox(height: 16 * scale),
                 // ── Nom utilisateur ────────────────────────────────────
                 if (_nomUtilisateur.isNotEmpty) ...[
                   Text(
                     'Bonjour, $_nomUtilisateur',
                     style: TextStyle(
                       color: c.authTextPrimary,
-                      fontSize: r.sp(17, min: 13, max: 24),
+                      fontSize: 17 * scale,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  SizedBox(height: r.r(4, min: 3, max: 6)),
+                  SizedBox(height: 4 * scale),
                 ],
                 // ── Sous-titre ─────────────────────────────────────────
                 Text(
@@ -492,27 +491,27 @@ class _PinUnlockState extends State<PinUnlock> {
                       : 'Entrez votre Code Secret',
                   style: TextStyle(
                     color: _estBloque ? Colors.red : c.authTextSecondary,
-                    fontSize: r.sp(12, min: 9, max: 17),
+                    fontSize: 12 * scale,
                   ),
                 ),
-                SizedBox(height: r.r(28, min: 21, max: 39)),
+                SizedBox(height: 28 * scale),
                 // ── Points du PIN ──────────────────────────────────────
                 _PinDots(
                   longueur: _pin.length,
                   erreur: _erreur != null,
                   colors: c,
-                  r: r,
+                  scale: scale,
                 ),
                 if (_erreur != null) ...[
-                  SizedBox(height: r.r(10, min: 8, max: 14)),
+                  SizedBox(height: 10 * scale),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: r.w(0.1)),
+                    padding: EdgeInsets.symmetric(horizontal: sw * 0.1),
                     child: Text(
                       _erreur!,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: _estBloque ? Colors.orange : Colors.red,
-                        fontSize: r.sp(12, min: 9, max: 17),
+                        fontSize: 12 * scale,
                         fontWeight: _estBloque
                             ? FontWeight.bold
                             : FontWeight.normal,
@@ -521,28 +520,26 @@ class _PinUnlockState extends State<PinUnlock> {
                   ),
                 ],
                 // ── Espacement flexible proportionnel ──────────────────
-                SizedBox(height: r.r(24, min: 18, max: 34)),
+                SizedBox(height: 24 * scale),
                 // ── Empreinte digitale ─────────────────────────────────
                 if (!_estBloque && _biometriqueDisponible) ...[
                   if (_biometriqueActivee)
                     GestureDetector(
                       onTap: _authentifierParEmpreinte,
                       child: Container(
-                        margin: EdgeInsets.only(
-                          bottom: r.r(12, min: 9, max: 17),
-                        ),
-                        padding: EdgeInsets.all(r.r(12, min: 9, max: 17)),
+                        margin: EdgeInsets.only(bottom: 12 * scale),
+                        padding: EdgeInsets.all(12 * scale),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: c.authAccent,
-                            width: r.r(1.5, min: 1.1, max: 2.1),
+                            width: 1.5 * scale,
                           ),
                         ),
                         child: Icon(
                           Icons.fingerprint,
                           color: c.authAccent,
-                          size: r.sp(32, min: 24, max: 45),
+                          size: 32 * scale,
                         ),
                       ),
                     )
@@ -550,21 +547,19 @@ class _PinUnlockState extends State<PinUnlock> {
                     GestureDetector(
                       onTap: _activerEmpreinte,
                       child: Container(
-                        margin: EdgeInsets.only(
-                          bottom: r.r(12, min: 9, max: 17),
-                        ),
-                        padding: EdgeInsets.all(r.r(12, min: 9, max: 17)),
+                        margin: EdgeInsets.only(bottom: 12 * scale),
+                        padding: EdgeInsets.all(12 * scale),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: c.authAccent.withValues(alpha: 0.4),
-                            width: r.r(1.5, min: 1.1, max: 2.1),
+                            width: 1.5 * scale,
                           ),
                         ),
                         child: Icon(
                           Icons.fingerprint,
                           color: c.authAccent.withValues(alpha: 0.4),
-                          size: r.sp(32, min: 24, max: 45),
+                          size: 32 * scale,
                         ),
                       ),
                     ),
@@ -574,11 +569,11 @@ class _PinUnlockState extends State<PinUnlock> {
                   onChiffre: _onChiffre,
                   onSupprimer: _onSupprimer,
                   colors: c,
-                  sw: r.width,
+                  sw: sw,
                   desactive: _estBloque,
-                  scale: (r.height / 667).clamp(0.75, 1.4),
+                  scale: scale,
                 ),
-                SizedBox(height: r.r(16, min: 12, max: 22)),
+                SizedBox(height: 16 * scale),
                 // ── Code Secret oublié ─────────────────────────────────
                 if (!_estBloque)
                   GestureDetector(
@@ -590,14 +585,14 @@ class _PinUnlockState extends State<PinUnlock> {
                       'Code Secret oublié ?',
                       style: TextStyle(
                         color: c.authAccent,
-                        fontSize: r.sp(11, min: 8, max: 15),
+                        fontSize: 11 * scale,
                         fontWeight: FontWeight.bold,
                         decoration: TextDecoration.underline,
                         decorationColor: c.authAccent,
                       ),
                     ),
                   ),
-                SizedBox(height: r.r(10, min: 8, max: 14)),
+                SizedBox(height: 10 * scale),
                 // ── Se déconnecter ─────────────────────────────────────
                 GestureDetector(
                   onTap: _seDeconnecter,
@@ -605,18 +600,17 @@ class _PinUnlockState extends State<PinUnlock> {
                     'Se déconnecter',
                     style: TextStyle(
                       color: c.authTextSecondary,
-                      fontSize: r.sp(11, min: 8, max: 15),
+                      fontSize: 11 * scale,
                     ),
                   ),
                 ),
               ],
-                ),
-              ),
-            );
-          },
+            ),
+          ),
         ),
       ),
-    );
+    ),
+  );
   }
 }
 
@@ -624,13 +618,14 @@ class _PinUnlockState extends State<PinUnlock> {
 
 class _Logo extends StatelessWidget {
   final dynamic colors;
-  final Responsive r;
-  const _Logo({required this.colors, required this.r});
+  final double sw;
+  final double scale;
+  const _Logo({required this.colors, required this.sw, this.scale = 1.0});
 
   @override
   Widget build(BuildContext context) {
     final c = colors;
-    final size = r.w(0.18).clamp(60.0, 100.0);
+    final size = (sw * 0.18).clamp(60.0, 100.0);
     return Container(
       width: size,
       height: size,
@@ -657,24 +652,24 @@ class _PinDots extends StatelessWidget {
   final int longueur;
   final bool erreur;
   final dynamic colors;
-  final Responsive r;
+  final double scale;
   const _PinDots({
     required this.longueur,
     required this.erreur,
     required this.colors,
-    required this.r,
+    this.scale = 1.0,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = colors;
-    final dotSize = r.r(15, min: 11, max: 21);
+    final dotSize = 15 * scale;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(4, (i) {
         final rempli = i < longueur;
         return Container(
-          margin: EdgeInsets.symmetric(horizontal: r.r(10, min: 8, max: 14)),
+          margin: EdgeInsets.symmetric(horizontal: 10 * scale),
           width: dotSize,
           height: dotSize,
           decoration: BoxDecoration(
@@ -682,7 +677,7 @@ class _PinDots extends StatelessWidget {
             color: rempli ? c.authAccent : Colors.transparent,
             border: Border.all(
               color: erreur ? Colors.red : c.authAccent,
-              width: r.r(1.8, min: 1.4, max: 2.5),
+              width: 1.8 * scale,
             ),
           ),
         );

@@ -1,21 +1,21 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:http/http.dart' as http;
-import 'package:text_scroll/text_scroll.dart';
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/authentification/connection.dart';
 import 'package:etv/mes_services/auth_service.dart';
 import 'package:etv/profil/profil.dart';
 import 'package:etv/screens/accueil.dart';
+import 'package:etv/screens/annonces_screen.dart';
 import 'package:etv/screens/conditionsDutilisation.dart';
 import 'package:etv/screens/infos.dart';
 import 'package:etv/screens/mestickets.dart';
 import 'package:etv/screens/suggestions.dart';
 import 'package:etv/screens/tableauDesTickets.dart';
+import 'package:etv/services/api_client.dart';
+import 'package:etv/services/version_check.dart';
 import 'dart:convert';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -29,13 +29,16 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  User? _currentUser;
+  AppUser? _currentUser;
   String _nomUtilisateur = '';
   String _prenomsUtilisateur = '';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) VersionCheck.verifier(context);
+    });
     _tabController = TabController(
       length: 4,
       vsync: this,
@@ -45,23 +48,35 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       if (mounted) setState(() {});
     });
     BlocProvider.of<BlocCompteur>(context).add(EventInitialise());
-    FirebaseAuth.instance.authStateChanges().listen((User? user) {
-      if (mounted) {
-        setState(() => _currentUser = user);
-        if (user != null) _chargerNomEtPrenoms(user.uid);
-      }
-    });
+
+    // Source de vérité : le token/idUtilisateur Laravel (AuthService).
+    // Repli sur la session Firebase tant que le flux PIN (pin_unlock.dart)
+    // et le routage de démarrage (main.dart) n'ont pas migré dessus.
+    final utilisateurConnecte = AuthService.getUtilisateur();
+    if (utilisateurConnecte != null) {
+      _currentUser = utilisateurConnecte;
+      _chargerNomEtPrenoms(utilisateurConnecte.uid);
+    } else {
+      FirebaseAuth.instance.authStateChanges().listen((User? user) {
+        if (mounted) {
+          setState(
+            () => _currentUser = user != null
+                ? AppUser(uid: user.uid, displayName: user.displayName)
+                : null,
+          );
+          if (user != null) _chargerNomEtPrenoms(user.uid);
+        }
+      });
+    }
   }
 
   Future<void> _chargerNomEtPrenoms(String uid) async {
     try {
-      final res = await http
-          .post(
-            Uri.parse('$kBaseUrl/verifierUtilisateur.php'),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode({'idUtilisateur': uid}),
-          )
-          .timeout(const Duration(seconds: 10));
+      final res = await ApiClient.instance.post(
+        'verifierUtilisateur.php',
+        body: {'idUtilisateur': uid},
+        timeout: const Duration(seconds: 10),
+      );
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (data['success'] == true && mounted) {
@@ -103,35 +118,30 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Scaffold(
-          backgroundColor: Colors.white,
-          appBar: _buildAppBar(context),
-          drawer: _buildDrawer(context),
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              const Accueil(),
-              _currentUser != null
-                  ? MesTickets(idUtilisateur: _currentUser!.uid)
-                  : const Login(),
-              _currentUser != null
-                  ? TableauDeTickets(idUtilisateur: _currentUser!.uid)
-                  : const Login(),
-              Informations(),
-            ],
-          ),
-          bottomNavigationBar: _buildBottomNav(context),
-        );
-      },
+    return Scaffold(
+      backgroundColor: c.homeBackground,
+      appBar: _buildAppBar(context),
+      drawer: _buildDrawer(context),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          const Accueil(),
+          _currentUser != null
+              ? MesTickets(idUtilisateur: _currentUser!.uid)
+              : const Login(),
+          _currentUser != null
+              ? TableauDeTickets(idUtilisateur: _currentUser!.uid)
+              : const Login(),
+          Informations(),
+        ],
+      ),
+      bottomNavigationBar: _buildBottomNav(context),
     );
   }
 
   // ── AppBar ───────────────────────────────────────────────────────────────
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
     return AppBar(
       backgroundColor: c.authButtonDisabled,
       elevation: 0,
@@ -142,17 +152,13 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
           onPressed: () => Scaffold.of(ctx).openDrawer(),
         ),
       ),
-      title: TextScroll(
-        '          LA COMPAGNIE QUI VOUS RASSURE          ',
+      title: Text(
+        'ETV',
         style: TextStyle(
-          color: c.couleurSecondaireA,
-          fontFamily: ' Playfair Display',
+          color: c.homeBandeauBorder,
+          fontFamily: 'Lobster',
           letterSpacing: 0.5,
-          fontSize: r.sp(16, min: 16, max: 17),
         ),
-        intervalSpaces: 20,
-        delayBefore: Durations.long4,
-        velocity: const Velocity(pixelsPerSecond: Offset(45, 0)),
       ),
       centerTitle: true,
       actions: [
@@ -184,7 +190,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                 ),
               ),
               child: CircleAvatar(
-                radius: r.r(17, min: 14, max: 20),
+                radius: 17,
                 backgroundColor: c.homeBandeauBorder.withValues(alpha: 0.20),
                 child: _currentUser != null
                     ? Text(
@@ -199,7 +205,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                     : Icon(
                         Icons.person_outline,
                         color: c.homeButtonPrimary,
-                        size: r.sp(19, min: 16, max: 22),
+                        size: 19,
                       ),
               ),
             ),
@@ -220,15 +226,13 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   // ── Bottom nav ────────────────────────────────────────────────────────────
   Widget _buildBottomNav(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
-    final double fontSize = r.sp(10, min: 9, max: 13);
-    final double iconSize = r.sp(22, min: 19, max: 26);
+    final double fontSize = MediaQuery.of(context).size.width * 0.027;
 
     return BottomAppBar(
       color: c.homeCardBackground,
       elevation: 0,
       padding: EdgeInsets.zero,
-      height: r.h(0.086).clamp(60.0, 78.0),
+      height: 55,
       child: Container(
         decoration: BoxDecoration(
           border: Border(
@@ -266,7 +270,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                   _tabController.index == 0
                       ? Icons.home_rounded
                       : Icons.home_outlined,
-                  size: iconSize,
+                  size: 22,
                   color: _tabController.index == 0
                       ? c.homeTabSelected
                       : c.homeTabUnselected,
@@ -278,7 +282,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                   _tabController.index == 1
                       ? Icons.receipt_rounded
                       : Icons.receipt_outlined,
-                  size: iconSize,
+                  size: 22,
                   color: _tabController.index == 1
                       ? c.homeTabSelected
                       : c.homeTabUnselected,
@@ -290,7 +294,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                   _tabController.index == 2
                       ? Icons.history_rounded
                       : Icons.history_outlined,
-                  size: iconSize,
+                  size: 22,
                   color: _tabController.index == 2
                       ? c.homeTabSelected
                       : c.homeTabUnselected,
@@ -302,7 +306,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                   _tabController.index == 3
                       ? Icons.info_rounded
                       : Icons.info_outlined,
-                  size: iconSize,
+                  size: 22,
                   color: _tabController.index == 3
                       ? c.homeTabSelected
                       : c.homeTabUnselected,
@@ -319,7 +323,6 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   // ── Drawer ────────────────────────────────────────────────────────────────
   Widget _buildDrawer(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
     return Drawer(
       backgroundColor: c.authButtonDisabled,
       child: Column(
@@ -341,8 +344,8 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
-                          width: r.r(90, min: 72, max: 104),
-                          height: r.r(90, min: 72, max: 104),
+                          width: 90,
+                          height: 90,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(color: c.homeAccent, width: 1.5),
@@ -353,19 +356,16 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                               'ETV',
                               style: TextStyle(
                                 color: c.homeAccent,
-                                fontSize: r.sp(18, min: 15, max: 21),
+                                fontSize: 18,
                                 fontFamily: 'Lobster',
                               ),
                             ),
                           ),
                         ),
-                        SizedBox(height: r.h(0.012)),
+                        const SizedBox(height: 10),
                         Text(
-                          'Express Transport Voyageurs',
-                          style: TextStyle(
-                            color: c.homeAccent,
-                            fontSize: r.sp(11, min: 9, max: 13),
-                          ),
+                          'Mieux Vous Servir Transport',
+                          style: TextStyle(color: c.homeAccent, fontSize: 11),
                         ),
                       ],
                     ),
@@ -396,10 +396,11 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                   icon: Icons.notification_add_outlined,
                   label: 'Notification',
                   onTap: () {
-                    if (!AuthService.estConnecte()) {
-                      Navigator.pop(context);
-                      AuthService.afficherSnackNonConnecte(context);
-                    }
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const AnnoncesScreen()),
+                    );
                   },
                 ),
                 _buildDrawerItem(
@@ -469,7 +470,6 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   }
 
   Widget _buildThemeSelector(BuildContext context) {
-    final r = Responsive.ofContext(context);
     final themes = [
       {
         'mode': AppThemeMode.etvRed,
@@ -491,7 +491,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
             'Thème',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.5),
-              fontSize: r.sp(12, min: 10, max: 14),
+              fontSize: 12,
             ),
           ),
           const SizedBox(height: 8),
@@ -541,7 +541,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                         t['label'] as String,
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: r.sp(11, min: 9, max: 13),
+                          fontSize: 11,
                           fontWeight: isActive
                               ? FontWeight.bold
                               : FontWeight.normal,
@@ -567,28 +567,19 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     final color = isDestructive
         ? Colors.redAccent
         : Colors.white.withValues(alpha: 0.85);
-    return Builder(
-      builder: (context) {
-        final r = Responsive.ofContext(context);
-        return ListTile(
-          leading: Icon(icon, color: color, size: r.sp(22, min: 19, max: 25)),
-          title: Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontFamily: 'Lobster',
-              fontSize: r.sp(15, min: 13, max: 17),
-            ),
-          ),
-          onTap: onTap,
-        );
-      },
+    return ListTile(
+      leading: Icon(icon, color: color, size: 22),
+      title: Text(
+        label,
+        style: TextStyle(color: color, fontFamily: 'Lobster', fontSize: 15),
+      ),
+      onTap: onTap,
     );
   }
 }
 
 void _deconnexion(BuildContext context) async {
-  await FirebaseAuth.instance.signOut();
+  await AuthService.deconnexion();
   Navigator.pushAndRemoveUntil(
     context,
     MaterialPageRoute(builder: (_) => const Login()),

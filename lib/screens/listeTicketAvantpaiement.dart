@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/screens/reservation.dart';
 import 'package:ticket_material/ticket_material.dart';
@@ -24,6 +23,7 @@ class Tickets extends StatefulWidget {
     required this.moisAnnee,
     required this.annee,
     this.typeVoyage = 'standard',
+    this.documentId,
   });
   final String idDate;
   final String id;
@@ -40,6 +40,7 @@ class Tickets extends StatefulWidget {
   final String depart;
   final int prixDuTicket;
   final String typeVoyage;
+  final String? documentId;
 
   @override
   State<Tickets> createState() => _TicketsState();
@@ -61,7 +62,6 @@ class _TicketsState extends State<Tickets> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
     return PopScope(
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop && !_isNavigating) await _netoyageEnCasDeFermeture();
@@ -113,7 +113,7 @@ class _TicketsState extends State<Tickets> {
         ),
         floatingActionButton: Container(
           margin: const EdgeInsets.only(bottom: 20.0),
-          width: r.w(0.55),
+          width: MediaQuery.of(context).size.width * 0.55,
           child: ElevatedButton(
             onPressed: () async {
               DateFormat formatInitiale = DateFormat(
@@ -178,6 +178,7 @@ class _TicketsState extends State<Tickets> {
                       annee: widget.annee,
                       datePourCalcule: dateFormatee,
                       typeVoyage: widget.typeVoyage,
+                      documentId: widget.documentId,
                     ),
                   ),
                 );
@@ -307,20 +308,11 @@ class _TicketsState extends State<Tickets> {
     );
   }
 
+  // Ne libere PAS les places cote serveur : cette responsabilite est geree
+  // par ChoixPlaces/ChoixPlacesVip (plus bas dans la pile de navigation),
+  // via dispose()/liberer_places. Cette fonction ne fait que vider la
+  // liste de verification locale a cet ecran.
   Future<bool> _netoyageEnCasDeFermeture() async {
-    if (listeDeVerification.isNotEmpty) {
-      // await supprimerPlaces(
-      //   widget.depart,
-      //   widget.destination,
-      //   widget.idDate,
-      //   widget.id,
-      //   widget.mois,
-      //   widget.moisAnnee,
-      //   widget.annee,
-      //   widget.heure,
-      //   listeDeVerification,
-      // );
-    }
     listeDeVerification.clear();
     return true;
   }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/screens/infosPrix.dart';
 import 'package:etv/screens/localisation.dart';
 
@@ -19,7 +18,6 @@ class _InformationsState extends State<Informations> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
 
     return Scaffold(
       backgroundColor: c.homeBackground,
@@ -28,9 +26,9 @@ class _InformationsState extends State<Informations> {
         children: [
           // ── Navigation Rail ────────────────────────────────────────
           ClipRRect(
-            borderRadius: BorderRadius.circular(r.r(20)),
+            borderRadius: BorderRadius.circular(20),
             child: SizedBox(
-              height: r.h(0.30),
+              height: MediaQuery.of(context).size.height * 0.30,
               child: NavigationRail(
                 groupAlignment: 0.0,
                 indicatorColor: c.homeAccent,
@@ -40,22 +38,19 @@ class _InformationsState extends State<Informations> {
                   setState(() => _selectedIndex = index);
                 },
                 labelType: NavigationRailLabelType.all,
-                selectedIconTheme: IconThemeData(
-                  color: Colors.white,
-                  size: r.sp(26, min: 21, max: 31),
-                ),
+                selectedIconTheme: IconThemeData(color: Colors.white, size: 26),
                 unselectedIconTheme: IconThemeData(
                   color: Colors.white,
-                  size: r.sp(22, min: 18, max: 26),
+                  size: 22,
                 ),
                 selectedLabelTextStyle: TextStyle(
                   color: c.homeAccent,
                   fontWeight: FontWeight.bold,
-                  fontSize: r.sp(11, min: 9, max: 13),
+                  fontSize: 11,
                 ),
                 unselectedLabelTextStyle: TextStyle(
                   color: Colors.white,
-                  fontSize: r.sp(10, min: 8, max: 12),
+                  fontSize: 10,
                 ),
                 destinations: const [
                   NavigationRailDestination(

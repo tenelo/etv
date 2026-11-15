@@ -1,10 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
+import 'package:etv/services/api_client.dart';
 
 class Profil extends StatefulWidget {
   const Profil({
@@ -25,11 +24,16 @@ class _ProfilState extends State<Profil> {
   final TextEditingController _telephone = TextEditingController();
   final TextEditingController _residence = TextEditingController();
 
+  late Future<Map<String, dynamic>?> _userDataFuture = getUserData(
+    widget.idUtilisateur,
+  );
+
   Future<Map<String, dynamic>?> getUserData(String userId) async {
     try {
-      final resp = await http
-          .get(Uri.parse('$kBaseUrl/get_utilisateur.php?id=$userId'))
-          .timeout(const Duration(seconds: 8));
+      final resp = await ApiClient.instance.get(
+        'get_utilisateur.php?id=$userId',
+        timeout: const Duration(seconds: 8),
+      );
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body);
         if (data['success'] == true && data['utilisateur'] != null) {
@@ -77,82 +81,87 @@ class _ProfilState extends State<Profil> {
               ),
             ),
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── Poignée ─────────────────────────────────────────────────
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: c.homeTextPrimary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Text(
-                  'Modifier le profil',
-                  style: TextStyle(
-                    color: c.homeTextPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _champEdition('Nom', _nom, Icons.person_outline, c),
-                const SizedBox(height: 14),
-                _champEdition('Prénoms', _prenoms, Icons.badge_outlined, c),
-                const SizedBox(height: 14),
-                _champEdition(
-                  'Téléphone',
-                  _telephone,
-                  Icons.phone_outlined,
-                  c,
-                  inputType: TextInputType.phone,
-                  enabled: false,
-                  style: TextStyle(
-                    color: c.homeTextPrimary.withValues(alpha: 0.5),
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _champEdition(
-                  'Lieu de résidence',
-                  _residence,
-                  Icons.location_on_outlined,
-                  c,
-                ),
-                const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      editerDocument(
-                        context,
-                        widget.idUtilisateur,
-                        _nom.text.trim(),
-                        _prenoms.text.trim(),
-                        _telephone.text.trim(),
-                        _residence.text.trim(),
-                      );
-                      Navigator.pop(context);
-                      setState(() {}); // force refresh
-                    },
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('Enregistrer'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.homeButtonPrimary,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── Poignée ─────────────────────────────────────────────────
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 20),
+                      decoration: BoxDecoration(
+                        color: c.homeTextPrimary.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  Text(
+                    'Modifier le profil',
+                    style: TextStyle(
+                      color: c.homeTextPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _champEdition('Nom', _nom, Icons.person_outline, c),
+                  const SizedBox(height: 14),
+                  _champEdition('Prénoms', _prenoms, Icons.badge_outlined, c),
+                  const SizedBox(height: 14),
+                  _champEdition(
+                    'Téléphone',
+                    _telephone,
+                    Icons.phone_outlined,
+                    c,
+                    inputType: TextInputType.phone,
+                    enabled: false,
+                    style: TextStyle(
+                      color: c.homeTextPrimary.withValues(alpha: 0.5),
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _champEdition(
+                    'Lieu de résidence',
+                    _residence,
+                    Icons.location_on_outlined,
+                    c,
+                  ),
+                  const SizedBox(height: 28),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        await editerDocument(
+                          context,
+                          widget.idUtilisateur,
+                          _nom.text.trim(),
+                          _prenoms.text.trim(),
+                          _telephone.text.trim(),
+                          _residence.text.trim(),
+                        );
+                        if (!mounted) return;
+                        Navigator.pop(context);
+                        setState(() {
+                          _userDataFuture = getUserData(widget.idUtilisateur);
+                        });
+                      },
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('Enregistrer'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.homeButtonPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -215,12 +224,12 @@ class _ProfilState extends State<Profil> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
+    final double screenW = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: c.homeBackground,
       body: FutureBuilder<Map<String, dynamic>?>(
-        future: getUserData(widget.idUtilisateur),
+        future: _userDataFuture,
         builder: (context, snapshot) {
           // ── Chargement ───────────────────────────────────────────────────
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -264,7 +273,7 @@ class _ProfilState extends State<Profil> {
             slivers: [
               // ── Header avec avatar ───────────────────────────────────────
               SliverAppBar(
-                expandedHeight: r.h(0.23).clamp(190.0, 260.0),
+                expandedHeight: 240,
                 pinned: true,
                 backgroundColor: c.authBackground,
                 iconTheme: IconThemeData(color: c.homeAccent),
@@ -277,8 +286,8 @@ class _ProfilState extends State<Profil> {
                         const SizedBox(height: 40),
                         // Avatar initiales
                         Container(
-                          width: r.r(86, min: 70, max: 110),
-                          height: r.r(86, min: 70, max: 110),
+                          width: screenW * 0.23,
+                          height: screenW * 0.23,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Colors.white.withValues(alpha: 0.18),
@@ -289,7 +298,7 @@ class _ProfilState extends State<Profil> {
                               initiales,
                               style: TextStyle(
                                 color: c.homeAccent,
-                                fontSize: r.sp(31, min: 26, max: 36),
+                                fontSize: screenW * 0.082,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'Lobster',
                               ),
@@ -301,7 +310,7 @@ class _ProfilState extends State<Profil> {
                           '$nom $prenoms',
                           style: TextStyle(
                             color: c.homeAccent,
-                            fontSize: r.sp(17, min: 15, max: 20),
+                            fontSize: screenW * 0.046,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -310,7 +319,7 @@ class _ProfilState extends State<Profil> {
                           "Merci pour votre confiance !",
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.75),
-                            fontSize: r.sp(12, min: 10, max: 14),
+                            fontSize: screenW * 0.031,
                             fontFamily: 'Lobster',
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -325,7 +334,7 @@ class _ProfilState extends State<Profil> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: r.w(0.05),
+                    horizontal: screenW * 0.05,
                     vertical: 18,
                   ),
                   child: Column(
@@ -336,7 +345,7 @@ class _ProfilState extends State<Profil> {
                         'Informations personnelles',
                         style: TextStyle(
                           color: c.homeTextPrimary.withValues(alpha: 0.5),
-                          fontSize: r.sp(11, min: 9, max: 13),
+                          fontSize: screenW * 0.028,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 1.1,
                         ),
@@ -498,18 +507,16 @@ Future<void> editerDocument(
   String residence,
 ) async {
   try {
-    final resp = await http
-        .post(
-          Uri.parse('$kBaseUrl/update_utilisateur.php'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'idUtilisateur': idUtilisateur,
-            'nom': nom,
-            'prenoms': prenoms,
-            'residence': residence,
-          }),
-        )
-        .timeout(const Duration(seconds: 8));
+    final resp = await ApiClient.instance.post(
+      'update_utilisateur.php',
+      body: {
+        'idUtilisateur': idUtilisateur,
+        'nom': nom,
+        'prenoms': prenoms,
+        'residence': residence,
+      },
+      timeout: const Duration(seconds: 8),
+    );
     if (resp.statusCode != 200) return;
     final data = jsonDecode(resp.body);
     if (data['success'] == true && ctx.mounted) {

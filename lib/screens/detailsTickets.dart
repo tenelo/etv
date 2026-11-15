@@ -7,7 +7,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/qrcode/creationQrCode.dart';
 import 'package:open_file/open_file.dart';
@@ -16,10 +15,10 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
 import 'package:ticket_widget/ticket_widget.dart';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:etv/services/api_client.dart';
 
 class DetailsTickets extends StatefulWidget {
   final String idTicket;
@@ -96,27 +95,26 @@ class _DetailsTicketsState extends State<DetailsTickets> {
 
     // ── Connexion établie → rejoindre la Room du trajet ───────────────────
     socket.onConnect((_) {
-      final dateAvecUnderscores = widget.date.replaceAll(' ', '_');
+      if (!mounted) return;
       socket.emit('rejoindre_room', {
         'depart': widget.depart,
         'destination': widget.destination,
-        'date': dateAvecUnderscores,
+        'date': widget.date.replaceAll(' ', '_'),
+        'heure': widget.heure,
+      });
+    });
+
+    socket.onReconnect((_) {
+      if (!mounted) return;
+      socket.emit('rejoindre_room', {
+        'depart': widget.depart,
+        'destination': widget.destination,
+        'date': widget.date.replaceAll(' ', '_'),
         'heure': widget.heure,
       });
     });
 
     socket.connect();
-
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
-      final dateAvecUnderscores = widget.date.replaceAll(' ', '_');
-      socket.emit('rejoindre_room', {
-        'depart': widget.depart,
-        'destination': widget.destination,
-        'date': dateAvecUnderscores,
-        'heure': widget.heure,
-      });
-    });
 
     // ── Ticket scanné par l'admin → changer couleur QR code ───────────────
     socket.on('ticket_valide', (data) {
@@ -485,16 +483,11 @@ class _DetailsTicketsState extends State<DetailsTickets> {
   Future<void> _rafraichirEtat() async {
     try {
       final documentId = widget.idTicket;
-      final response = await http
-          .post(
-            Uri.parse('$kBaseUrl/etatTicket.php'),
-            headers: {'Content-Type': 'application/json'},
-            body: json.encode({
-              'documentId': documentId,
-              'place': widget.place,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.post(
+        'etatTicket.php',
+        body: {'documentId': documentId, 'place': widget.place},
+        timeout: const Duration(seconds: 10),
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['success'] == true && mounted) {
@@ -509,11 +502,10 @@ class _DetailsTicketsState extends State<DetailsTickets> {
 
   @override
   Widget build(BuildContext context) {
-    final r = Responsive.ofContext(context);
     return Scaffold(
       backgroundColor: Config.colors.authDialogBackground,
       appBar: AppBar(
-        toolbarHeight: r.h(0.06),
+        toolbarHeight: MediaQuery.of(context).size.height * 0.06,
         title: const Text(
           'Details du ticket',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -529,31 +521,29 @@ class _DetailsTicketsState extends State<DetailsTickets> {
           children: [
             Center(
               child: TicketWidget(
-                width: r.w(0.90),
-                height: r.h(0.78),
+                width: MediaQuery.of(context).size.width * 0.90,
+                height: MediaQuery.of(context).size.height * 0.78,
                 padding: const EdgeInsets.all(16),
-                child: SingleChildScrollView(
-                  child: StreamBuilder<String>(
-                    stream: _etatScannController.stream,
-                    initialData: etatScannActuel,
-                    builder: (context, snapshot) {
-                      return TicketData(
-                        idUtilisateur: widget.idUtilisateur,
-                        idTicket: widget.idTicket,
-                        place: widget.place,
-                        nom: widget.nom,
-                        contact: widget.contact,
-                        date: widget.date,
-                        heure: widget.heure,
-                        depart: widget.depart,
-                        destination: widget.destination,
-                        prixTicket: widget.prixTicket,
-                        etatScann: snapshot.data ?? etatScannActuel,
-                        dateCalcule: widget.datePourCalcule,
-                        typeVoyage: widget.typeVoyage,
-                      );
-                    },
-                  ),
+                child: StreamBuilder<String>(
+                  stream: _etatScannController.stream,
+                  initialData: etatScannActuel,
+                  builder: (context, snapshot) {
+                    return TicketData(
+                      idUtilisateur: widget.idUtilisateur,
+                      idTicket: widget.idTicket,
+                      place: widget.place,
+                      nom: widget.nom,
+                      contact: widget.contact,
+                      date: widget.date,
+                      heure: widget.heure,
+                      depart: widget.depart,
+                      destination: widget.destination,
+                      prixTicket: widget.prixTicket,
+                      etatScann: snapshot.data ?? etatScannActuel,
+                      dateCalcule: widget.datePourCalcule,
+                      typeVoyage: widget.typeVoyage,
+                    );
+                  },
                 ),
               ),
             ),
@@ -614,7 +604,7 @@ class TicketData extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = Responsive.ofContext(context);
+    final double w = MediaQuery.of(context).size.width;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -626,7 +616,7 @@ class TicketData extends StatelessWidget {
               child: Container(
                 height: 25.0,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(r.r(30, min: 22, max: 38)),
+                  borderRadius: BorderRadius.circular(30.0),
                   border: Border.all(width: 1.0, color: Colors.green),
                 ),
                 child: Padding(
@@ -636,7 +626,7 @@ class TicketData extends StatelessWidget {
                       ' Mieux Vous Servir Transport ',
                       style: TextStyle(
                         color: Colors.green,
-                        fontSize: r.sp(10, min: 8, max: 12),
+                        fontSize: w * 0.027,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -651,12 +641,12 @@ class TicketData extends StatelessWidget {
                 if (typeVoyage == 'vip') ...[
                   Container(
                     padding: EdgeInsets.symmetric(
-                      horizontal: r.w(0.020),
+                      horizontal: w * 0.020,
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFD700),
-                      borderRadius: BorderRadius.circular(r.r(10, min: 8, max: 12)),
+                      borderRadius: BorderRadius.circular(10),
                       boxShadow: const [
                         BoxShadow(
                           color: Colors.black26,
@@ -670,7 +660,7 @@ class TicketData extends StatelessWidget {
                       style: TextStyle(
                         color: Colors.black87,
                         fontWeight: FontWeight.bold,
-                        fontSize: r.sp(9, min: 7, max: 11),
+                        fontSize: w * 0.023,
                       ),
                     ),
                   ),
@@ -680,7 +670,7 @@ class TicketData extends StatelessWidget {
                   'ETV',
                   style: TextStyle(
                     color: Color.fromARGB(255, 10, 127, 229),
-                    fontSize: r.sp(19, min: 15, max: 23),
+                    fontSize: w * 0.051,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -704,7 +694,7 @@ class TicketData extends StatelessWidget {
               '$depart -> $destination',
               style: TextStyle(
                 color: Color.fromARGB(255, 9, 15, 123),
-                fontSize: r.sp(17, min: 14, max: 20),
+                fontSize: w * 0.046,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -738,22 +728,8 @@ class TicketData extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(
-              child: Text(
-                nom,
-                style: const TextStyle(fontFamily: 'Lobster'),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                contact,
-                style: const TextStyle(fontFamily: 'Lobster'),
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-              ),
-            ),
+            Text(nom, style: const TextStyle(fontFamily: 'Lobster')),
+            Text(contact, style: const TextStyle(fontFamily: 'Lobster')),
           ],
         ),
         // ── Date / Heure ───────────────────────────────────────────────────
@@ -852,8 +828,8 @@ class TicketData extends StatelessWidget {
             padding: const EdgeInsets.only(top: 1.0),
             // Le widget CreationQrCode buildQrCode reçoit etatScann dynamique
             child: SizedBox(
-              width: r.w(0.50),
-              height: r.w(0.50),
+              width: w * 0.50,
+              height: w * 0.50,
               child: FittedBox(
                 child: CreationQrCode.buildQrCode(
                   idUtilisateur,

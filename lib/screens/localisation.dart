@@ -1,10 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter_direct_caller_plugin/flutter_direct_caller_plugin.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:etv/services/api_client.dart';
 
 class LocalisationsDesGars extends StatefulWidget {
   LocalisationsDesGars({super.key});
@@ -14,14 +13,15 @@ class LocalisationsDesGars extends StatefulWidget {
 }
 
 class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
+  late final Future<List<Map<String, dynamic>>> _infosGaresFuture =
+      infosGares();
+
   Future<List<Map<String, dynamic>>> infosGares() async {
     try {
-      final response = await http
-          .get(
-            Uri.parse('$kBaseUrl/tarifsAxes_et_infos_gare.php?type=gares'),
-            headers: {'Content-Type': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.get(
+        'tarifsAxes_et_infos_gare.php?type=gares',
+        timeout: const Duration(seconds: 10),
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['success']) {
@@ -45,12 +45,12 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    final r = Responsive.ofContext(context);
+    final double screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: c.homeBackground,
       body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: infosGares(),
+        future: _infosGaresFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(
@@ -66,8 +66,8 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
                 children: [
                   Icon(
                     Icons.wifi_off_outlined,
-                    color: c.homeButtonPrimary.withValues(alpha: 0.3),
-                    size: r.sp(48, min: 38, max: 58),
+                    color: c.homeButtonPrimary.withValues(alpha:0.3),
+                    size: 48,
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -83,7 +83,10 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
           }
 
           return ListView.builder(
-            padding: EdgeInsets.symmetric(horizontal: r.w(0.04), vertical: 12),
+            padding: EdgeInsets.symmetric(
+              horizontal: screenWidth * 0.04,
+              vertical: 12,
+            ),
             itemCount: snapshot.data!.length,
             itemBuilder: (context, index) {
               final info = snapshot.data![index];
@@ -94,7 +97,7 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
                   info['ville'],
                   info['description'],
                   info['telephone'],
-                  r,
+                  screenWidth,
                 ),
               );
             },
@@ -109,14 +112,14 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
     String ville,
     String description,
     String telephone,
-    Responsive r,
+    double screenWidth,
   ) {
     final c = Config.colors;
 
     return Container(
       decoration: BoxDecoration(
         color: c.homeCardBackground,
-        borderRadius: BorderRadius.circular(r.r(16)),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: c.homeBordurePetiteCarte, width: 1),
       ),
       child: Column(
@@ -126,26 +129,22 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: c.homeButtonPrimary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(r.r(16)),
-                topRight: Radius.circular(r.r(16)),
+              color: c.homeButtonPrimary.withValues(alpha:0.08),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(16),
+                topRight: Radius.circular(16),
               ),
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.location_on,
-                  color: c.homeButtonPrimary,
-                  size: r.sp(18, min: 15, max: 21),
-                ),
+                Icon(Icons.location_on, color: c.homeButtonPrimary, size: 18),
                 const SizedBox(width: 8),
                 Text(
                   ville,
                   style: TextStyle(
                     color: c.homeButtonPrimary,
                     fontWeight: FontWeight.bold,
-                    fontSize: r.sp(14, min: 11, max: 17),
+                    fontSize: screenWidth * 0.038,
                   ),
                 ),
               ],
@@ -161,8 +160,8 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
                   description,
                   maxLines: 4,
                   style: TextStyle(
-                    color: c.homeTextPrimary.withValues(alpha: 0.75),
-                    fontSize: r.sp(12, min: 10, max: 14),
+                    color: c.homeTextPrimary.withValues(alpha:0.75),
+                    fontSize: screenWidth * 0.032,
                     height: 1.5,
                   ),
                 ),
@@ -171,18 +170,12 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: () async {
-                      final phoneUri = Uri(scheme: 'tel', path: telephone);
-                      if (telephone.trim().isNotEmpty) {
-                        await launchUrl(
-                          phoneUri,
-                          mode: LaunchMode.externalApplication,
-                        );
-                      }
+                      FlutterDirectCallerPlugin.callNumber(telephone);
                     },
                     icon: Icon(
                       Icons.phone_outlined,
                       color: Config.colors.homeAccent,
-                      size: r.sp(16, min: 13, max: 19),
+                      size: 16,
                     ),
                     label: Text(
                       'Appeler la gare',
@@ -195,7 +188,7 @@ class _LocalisationsDesGarsState extends State<LocalisationsDesGars> {
                       backgroundColor: c.homeButtonPrimary,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(r.r(10)),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),

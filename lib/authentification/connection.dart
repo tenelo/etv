@@ -1,14 +1,16 @@
 // ignore_for_file: library_private_types_in_public_api
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:etv/authentification/authentification.dart';
 import 'package:etv/authentification/pin_forgot.dart';
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
+import 'package:etv/mes_services/auth_service.dart';
+import 'package:etv/mes_services/fcm_service.dart';
 import 'package:etv/models/clavier_numerique.dart';
 import 'package:etv/screens/home.dart';
+import 'package:etv/services/api_client.dart';
+import 'package:etv/services/token_storage.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
@@ -141,33 +143,58 @@ class _LoginState extends State<Login> {
   Future<void> _seConnecter() async {
     setState(() => _isLoading = true);
     try {
-      final result = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: '$_telephone@gmail.com',
-        password: '${_pin}mv',
-      );
+      final response = await ApiClient.instance
+          .post('login', body: {'telephone': _telephone, 'pin': _pin})
+          .timeout(const Duration(seconds: 10));
 
-      final user = result.user;
-      if (user == null) throw Exception('Utilisateur introuvable');
+      final data = json.decode(response.body);
 
-      // Sauvegarde de la session locale
-      await _storage.write(key: 'user_phone', value: _telephone);
-      await _storage.write(key: 'user_pin', value: _pin);
-      await _storage.write(key: 'user_id', value: user.uid);
-      await _storage.write(key: 'user_name', value: user.displayName ?? '');
+      if (data['success'] == true) {
+        final utilisateur = data['utilisateur'] as Map<String, dynamic>;
 
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const Home()),
-          (route) => false,
+        await TokenStorage.saveToken(data['token'] as String);
+
+        // Sauvegarde de la session locale (inchangé : d'autres écrans en dépendent)
+        await _storage.write(
+          key: 'user_phone',
+          value: utilisateur['telephone']?.toString() ?? _telephone,
         );
-      }
-    } on FirebaseAuthException {
-      if (mounted) {
-        setState(() {
-          _erreur = 'Numéro ou Code Secret incorrect.';
-          _pin = '';
-        });
+        await _storage.write(key: 'user_pin', value: _pin);
+        await _storage.write(
+          key: 'user_id',
+          value: utilisateur['id']?.toString() ?? '',
+        );
+        await _storage.write(
+          key: 'user_name',
+          value: utilisateur['nom']?.toString() ?? '',
+        );
+        // Identifiant métier utilisé partout dans l'app (Mes tickets,
+        // Profil, Suggestions...) : l'ex-UID Firebase, renvoyé par Laravel
+        // sous le champ idUtilisateur (distinct de "id", la clé numérique).
+        await _storage.write(
+          key: 'user_idUtilisateur',
+          value: utilisateur['idUtilisateur']?.toString() ?? '',
+        );
+        await AuthService.chargerDepuisStorage();
+
+        // Enregistrer le token FCM du compte fraichement connecte (best-effort).
+        await FcmService.enregistrerTokenSiConnecte();
+
+        if (mounted) {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const Home()),
+            (route) => false,
+          );
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _erreur =
+                data['message'] as String? ?? 'Numéro ou Code Secret incorrect.';
+            _pin = '';
+          });
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -183,55 +210,55 @@ class _LoginState extends State<Login> {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
+    final sw = MediaQuery.of(context).size.width;
+    final sh = MediaQuery.of(context).size.height;
 
     return Scaffold(
       backgroundColor: c.authBackground,
       resizeToAvoidBottomInset: false,
       body: SafeArea(
-        child: _etape == 0 ? _buildEtapeTelephone(c) : _buildEtapePin(c),
+        child: _etape == 0
+            ? _buildEtapeTelephone(c, sw, sh)
+            : _buildEtapePin(c, sw, sh),
       ),
     );
   }
 
   // ── Étape 1 : numéro de téléphone ─────────────────────────────────────────
 
-  Widget _buildEtapeTelephone(dynamic c) {
-    return ResponsiveBuilder(
-      builder: (_, r) {
+  Widget _buildEtapeTelephone(dynamic c, double sw, double sh) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final h = constraints.maxHeight;
         final keyboardH = MediaQuery.of(context).viewInsets.bottom;
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            r.w(0.08),
-            0,
-            r.w(0.08),
-            keyboardH + 20,
-          ),
+          padding: EdgeInsets.fromLTRB(sw * 0.08, 0, sw * 0.08, keyboardH + 20),
           child: Form(
             key: _formKey,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SizedBox(height: r.h(0.10)),
-                _Logo(colors: c, r: r),
-                SizedBox(height: r.h(0.04)),
+                SizedBox(height: h * 0.10),
+                _Logo(colors: c, sw: sw),
+                SizedBox(height: h * 0.04),
                 Text(
                   'Connexion',
                   style: TextStyle(
                     color: c.authTextPrimary,
-                    fontSize: r.sp(23, min: 19, max: 27),
+                    fontSize: sw * 0.06,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1,
                   ),
                 ),
-                SizedBox(height: r.h(0.008)),
+                SizedBox(height: h * 0.008),
                 Text(
                   'Entrez votre numéro pour continuer',
                   style: TextStyle(
                     color: c.authTextSecondary,
-                    fontSize: r.sp(12, min: 10, max: 14),
+                    fontSize: sw * 0.033,
                   ),
                 ),
-                SizedBox(height: r.h(0.045)),
+                SizedBox(height: h * 0.045),
                 Container(
                   decoration: BoxDecoration(
                     color: c.authCardBackground,
@@ -254,7 +281,7 @@ class _LoginState extends State<Login> {
                       hintText: 'Ex: 0505050505',
                       hintStyle: TextStyle(
                         color: c.authTextSecondary,
-                        fontSize: r.sp(13, min: 11, max: 15),
+                        fontSize: sw * 0.035,
                       ),
                       prefixIcon: Icon(Icons.phone_outlined, color: c.authAccent),
                       contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -268,10 +295,10 @@ class _LoginState extends State<Login> {
                     },
                   ),
                 ),
-                SizedBox(height: r.h(0.03)),
+                SizedBox(height: h * 0.03),
                 SizedBox(
                   width: double.infinity,
-                  height: r.w(0.13),
+                  height: sw * 0.13,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: c.authButton,
@@ -307,26 +334,26 @@ class _LoginState extends State<Login> {
                         : Text(
                             'Continuer',
                             style: TextStyle(
-                              fontSize: r.sp(14, min: 12, max: 17),
+                              fontSize: sw * 0.038,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.5,
                             ),
                           ),
                   ),
                 ),
-                SizedBox(height: r.h(0.04)),
+                SizedBox(height: h * 0.04),
                 Row(
                   children: [
                     const Expanded(
                       child: Divider(color: Colors.white12, thickness: 1),
                     ),
                     Padding(
-                      padding: EdgeInsets.symmetric(horizontal: r.w(0.03)),
+                      padding: EdgeInsets.symmetric(horizontal: sw * 0.03),
                       child: Text(
                         'ou',
                         style: TextStyle(
                           color: c.authTextSecondary,
-                          fontSize: r.sp(12, min: 10, max: 14),
+                          fontSize: sw * 0.032,
                         ),
                       ),
                     ),
@@ -335,7 +362,7 @@ class _LoginState extends State<Login> {
                     ),
                   ],
                 ),
-                SizedBox(height: r.h(0.03)),
+                SizedBox(height: h * 0.03),
                 GestureDetector(
                   onTap: () => Navigator.pushReplacement(
                     context,
@@ -350,14 +377,14 @@ class _LoginState extends State<Login> {
                           text: 'Pas de compte ? ',
                           style: TextStyle(
                             color: c.authTextSecondary,
-                            fontSize: r.sp(13, min: 11, max: 15),
+                            fontSize: sw * 0.034,
                           ),
                         ),
                         TextSpan(
                           text: 'Créer un compte',
                           style: TextStyle(
                             color: c.authAccent,
-                            fontSize: r.sp(13, min: 11, max: 15),
+                            fontSize: sw * 0.034,
                             fontWeight: FontWeight.bold,
                             decoration: TextDecoration.underline,
                             decorationColor: c.authAccent,
@@ -377,16 +404,13 @@ class _LoginState extends State<Login> {
 
   // ── Étape 2 : saisie PIN ──────────────────────────────────────────────────
 
-  Widget _buildEtapePin(dynamic c) {
-    return ResponsiveBuilder(
-      builder: (_, r) {
-        // r.height = hauteur réelle disponible (tient compte AppBar, BottomNav, SafeArea)
-        return SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: r.height),
-            child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
+  Widget _buildEtapePin(dynamic c, double sw, double sh) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        // h = hauteur réelle disponible (tient compte AppBar, BottomNav, SafeArea)
+        // sh = hauteur totale écran → ne pas l'utiliser ici pour éviter les overflows
+        final h = constraints.maxHeight;
+        return Column(
           children: [
             Align(
               alignment: Alignment.centerLeft,
@@ -403,69 +427,93 @@ class _LoginState extends State<Login> {
                 }),
               ),
             ),
-            SizedBox(height: r.h(0.025)),
-            _Logo(colors: c, r: r),
-            SizedBox(height: r.h(0.025)),
-            Text(
-              'Entrez votre Code Secret',
-              style: TextStyle(
-                color: c.authTextPrimary,
-                fontSize: r.sp(19, min: 16, max: 23),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: r.h(0.01)),
-            Text(
-              '+225 $_telephone',
-              style: TextStyle(
-                color: c.authAccent,
-                fontSize: r.sp(12, min: 10, max: 14),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: r.h(0.04)),
-            _PinDots(longueur: _pin.length, erreur: _erreur != null, colors: c),
-            if (_erreur != null) ...[
-              const SizedBox(height: 14),
-              Text(
-                _erreur!,
-                style: const TextStyle(color: Colors.red, fontSize: 13),
-              ),
-            ],
-            SizedBox(height: r.h(0.04)),
-            if (_isLoading)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 40),
-                child: CircularProgressIndicator(color: c.authAccent),
-              )
-            else
-              ClavierNumerique(
-                onChiffre: _onChiffre,
-                onSupprimer: _onSupprimer,
-                colors: c,
-                sw: r.width,
-              ),
-            SizedBox(height: r.h(0.02)),
-            GestureDetector(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PinForgot()),
-              ),
-              child: Text(
-                'Code Secret oublié ?',
-                style: TextStyle(
-                  color: c.authAccent,
-                  fontSize: r.sp(12, min: 10, max: 14),
-                  fontWeight: FontWeight.bold,
-                  decoration: TextDecoration.underline,
-                  decorationColor: c.authAccent,
+            // ── Contenu scrollable : ne déborde jamais, même sur petit écran ──
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, inner) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: inner.maxHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _Logo(colors: c, sw: sw),
+                        SizedBox(height: h * 0.025),
+                        Text(
+                          'Entrez votre Code Secret',
+                          style: TextStyle(
+                            color: c.authTextPrimary,
+                            fontSize: sw * 0.052,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: h * 0.01),
+                        Text(
+                          '+225 $_telephone',
+                          style: TextStyle(
+                            color: c.authAccent,
+                            fontSize: sw * 0.032,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: h * 0.04),
+                        _PinDots(
+                          longueur: _pin.length,
+                          erreur: _erreur != null,
+                          colors: c,
+                        ),
+                        if (_erreur != null) ...[
+                          const SizedBox(height: 14),
+                          Text(
+                            _erreur!,
+                            style: const TextStyle(
+                              color: Colors.red,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                        SizedBox(height: h * 0.05),
+                        if (_isLoading)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 40),
+                            child: CircularProgressIndicator(
+                              color: c.authAccent,
+                            ),
+                          )
+                        else
+                          ClavierNumerique(
+                            onChiffre: _onChiffre,
+                            onSupprimer: _onSupprimer,
+                            colors: c,
+                            sw: sw,
+                          ),
+                        SizedBox(height: h * 0.02),
+                        GestureDetector(
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const PinForgot(),
+                            ),
+                          ),
+                          child: Text(
+                            'Code Secret oublié ?',
+                            style: TextStyle(
+                              color: c.authAccent,
+                              fontSize: sw * 0.032,
+                              fontWeight: FontWeight.bold,
+                              decoration: TextDecoration.underline,
+                              decorationColor: c.authAccent,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: h * 0.03),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-            SizedBox(height: r.h(0.03)),
-              ],
-            ),
-          ),
+          ],
         );
       },
     );
@@ -476,15 +524,15 @@ class _LoginState extends State<Login> {
 
 class _Logo extends StatelessWidget {
   final dynamic colors;
-  final Responsive r;
-  const _Logo({required this.colors, required this.r});
+  final double sw;
+  const _Logo({required this.colors, required this.sw});
 
   @override
   Widget build(BuildContext context) {
     final c = colors;
     return Container(
-      width: r.w(0.20),
-      height: r.w(0.20),
+      width: sw * 0.20,
+      height: sw * 0.20,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(color: c.authAccent, width: 2),
@@ -495,7 +543,7 @@ class _Logo extends StatelessWidget {
           'ETV',
           style: TextStyle(
             color: c.authAccent,
-            fontSize: r.sp(16, min: 13, max: 19),
+            fontSize: sw * 0.042,
             fontFamily: 'Lobster',
             letterSpacing: 1.5,
           ),

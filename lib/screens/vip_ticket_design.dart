@@ -2,12 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:etv/config/config.dart';
-import 'package:etv/config/responsive.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/qrcode/creationQrCode.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:etv/services/api_client.dart';
+import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
 import 'package:ticket_widget/ticket_widget.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -99,18 +98,6 @@ class _VipDetailsTicketsState extends State<VipDetailsTickets> {
     );
 
     socket.onConnect((_) {
-      final dateAvecUnderscores = widget.date.replaceAll(' ', '_');
-      socket.emit('rejoindre_room', {
-        'depart': widget.depart,
-        'destination': widget.destination,
-        'date': dateAvecUnderscores,
-        'heure': widget.heure,
-      });
-    });
-
-    socket.connect();
-
-    Future.delayed(const Duration(milliseconds: 300), () {
       if (!mounted) return;
       socket.emit('rejoindre_room', {
         'depart': widget.depart,
@@ -119,6 +106,18 @@ class _VipDetailsTicketsState extends State<VipDetailsTickets> {
         'heure': widget.heure,
       });
     });
+
+    socket.onReconnect((_) {
+      if (!mounted) return;
+      socket.emit('rejoindre_room', {
+        'depart': widget.depart,
+        'destination': widget.destination,
+        'date': widget.date.replaceAll(' ', '_'),
+        'heure': widget.heure,
+      });
+    });
+
+    socket.connect();
 
     socket.on('ticket_valide', (data) {
       if (data['idUtilisateur']?.toString() == widget.idUtilisateur &&
@@ -137,14 +136,11 @@ class _VipDetailsTicketsState extends State<VipDetailsTickets> {
 
   Future<void> _rafraichirEtat() async {
     try {
-      final response = await http.post(
-        Uri.parse('$kBaseUrl/etatTicket.php'),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'documentId': widget.idTicket,
-          'place': widget.place,
-        }),
-      ).timeout(const Duration(seconds: 10));
+      final response = await ApiClient.instance.post(
+        'etatTicket.php',
+        body: {'documentId': widget.idTicket, 'place': widget.place},
+        timeout: const Duration(seconds: 10),
+      );
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['success'] == true && mounted) {
@@ -159,7 +155,6 @@ class _VipDetailsTicketsState extends State<VipDetailsTickets> {
 
   @override
   Widget build(BuildContext context) {
-    final r = Responsive.ofContext(context);
     return Scaffold(
       // backgroundColor: _bg,
       appBar: AppBar(
@@ -191,30 +186,28 @@ class _VipDetailsTicketsState extends State<VipDetailsTickets> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Center(
           child: TicketWidget(
-            width: r.w(0.92),
-            height: r.h(0.78),
+            width: MediaQuery.of(context).size.width * 0.92,
+            height: MediaQuery.of(context).size.height * 0.78,
             padding: const EdgeInsets.all(0),
-            child: SingleChildScrollView(
-              child: StreamBuilder<String>(
-                stream: _etatScannController.stream,
-                initialData: etatScannActuel,
-                builder: (context, snapshot) {
-                  return VipTicketCard(
-                    idUtilisateur: widget.idUtilisateur,
-                    idTicket: widget.idTicket,
-                    place: widget.place,
-                    nom: widget.nom,
-                    contact: widget.contact,
-                    date: widget.date,
-                    heure: widget.heure,
-                    depart: widget.depart,
-                    destination: widget.destination,
-                    prixTicket: widget.prixTicket,
-                    etatScann: snapshot.data ?? etatScannActuel,
-                    dateCalcule: widget.datePourCalcule,
-                  );
-                },
-              ),
+            child: StreamBuilder<String>(
+              stream: _etatScannController.stream,
+              initialData: etatScannActuel,
+              builder: (context, snapshot) {
+                return VipTicketCard(
+                  idUtilisateur: widget.idUtilisateur,
+                  idTicket: widget.idTicket,
+                  place: widget.place,
+                  nom: widget.nom,
+                  contact: widget.contact,
+                  date: widget.date,
+                  heure: widget.heure,
+                  depart: widget.depart,
+                  destination: widget.destination,
+                  prixTicket: widget.prixTicket,
+                  etatScann: snapshot.data ?? etatScannActuel,
+                  dateCalcule: widget.datePourCalcule,
+                );
+              },
             ),
           ),
         ),
@@ -296,7 +289,6 @@ class VipTicketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = Responsive.ofContext(context);
     final bool scanne = etatScann == 'scanné';
     final Color qrAccent = scanne ? _accent : _gold;
 
@@ -532,8 +524,8 @@ class VipTicketCard extends StatelessWidget {
                       ),
                     ),
                     child: SizedBox(
-                      width: r.r(145, min: 130, max: 155),
-                      height: r.r(145, min: 130, max: 155),
+                      width: petitEcran ? 130 : 155,
+                      height: petitEcran ? 130 : 155,
                       child: FittedBox(
                         child: CreationQrCode.buildQrCode(
                           idUtilisateur,
