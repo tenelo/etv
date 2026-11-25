@@ -118,24 +118,28 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final c = Config.colors;
-    return Scaffold(
-      backgroundColor: c.homeBackground,
-      appBar: _buildAppBar(context),
-      drawer: _buildDrawer(context),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          const Accueil(),
-          _currentUser != null
-              ? MesTickets(idUtilisateur: _currentUser!.uid)
-              : const Login(),
-          _currentUser != null
-              ? TableauDeTickets(idUtilisateur: _currentUser!.uid)
-              : const Login(),
-          Informations(),
-        ],
-      ),
-      bottomNavigationBar: _buildBottomNav(context),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Scaffold(
+          backgroundColor: c.homeBackground,
+          appBar: _buildAppBar(context),
+          drawer: _buildDrawer(context),
+          body: TabBarView(
+            controller: _tabController,
+            children: [
+              const Accueil(),
+              _currentUser != null
+                  ? MesTickets(idUtilisateur: _currentUser!.uid)
+                  : const Login(),
+              _currentUser != null
+                  ? TableauDeTickets(idUtilisateur: _currentUser!.uid)
+                  : const Login(),
+              Informations(),
+            ],
+          ),
+          bottomNavigationBar: _buildBottomNav(context),
+        );
+      },
     );
   }
 
