@@ -345,14 +345,18 @@ class _PinUnlockState extends State<PinUnlock> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: Colors.green,
+            // Message de succès aux couleurs ETV (or + texte foncé).
+            backgroundColor: Config.colors.couleurSecondaireA,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
-            content: const Text(
+            content: Text(
               'Empreinte digitale activée avec succès !',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Config.colors.homeTextPrimary,
+              ),
             ),
           ),
         );

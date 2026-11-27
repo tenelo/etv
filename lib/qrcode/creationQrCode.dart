@@ -28,12 +28,13 @@ class CreationQrCode {
     final String message =
         "$idUtilisateur \n$idTicket \n$nom \n$contact \n$date \n$heure \n$place \n$depart->$destination  \n$prix \n$etatScann \n$datePourCalcule";
 
+    // Couleurs ETV (contraste suffisant sur fond blanc pour la lecture) :
+    // non scanné → rouge ETV ; scanné → brun foncé ETV.
+    // Les repères (yeux) ont la même couleur que les modules.
     final Color qrCouleurA = etatScann == "scanné"
-        ? Config.colors.bleuA
-        : Config.colors.vertA;
-    final Color qrCouleurB = etatScann == "scanné"
-        ? Config.colors.bleuB
-        : Config.colors.vertB;
+        ? Config.colors.homeTextPrimary
+        : Config.colors.authButtonDisabled;
+    final Color qrCouleurB = qrCouleurA;
 
     // Mise à jour des globales pour la génération PDF
     couleurA = qrCouleurA;

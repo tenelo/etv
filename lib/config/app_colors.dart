@@ -1,16 +1,54 @@
 import 'package:flutter/material.dart';
 
 abstract class AppColors {
+  // ── Rouges ETV ────────────────────────────────────────────────────────────
+  /// Rouge vif : celui du bouton « Choisir ma place » de l'accueil.
+  Color get rougeVif;
+
+  /// Rouge principal ETV (bordeaux).
+  Color get rougeBordeau;
+
+  /// Bordeaux plus vif (0xFF940002).
+  Color get rougeBordeau2;
+
+  /// Bordeaux très foncé (0xFF3D0A0E).
+  Color get rougeBordeau3;
+
+  /// Variante de rougeBordeau2 (ARGB 255, 148, 0, 2).
+  Color get rougeBordeau2B;
+
+  /// Fond de la page de chargement.
+  Color get ecranDeChargement;
+
+  /// Rose moyen (bordures, plan de sièges).
+  Color get rougeRose;
+
+  /// Rose plus vif (ARGB 255, 233, 150, 158).
+  Color get rougeRose2;
+
+  /// Siège occupé dans les plans de car (choix de place).
+  Color get placeOccupee;
+
+  /// Siège occupé dans le plan du car VIP.
+  Color get placeOccupeeVip;
+
+  /// Place choisie par moi dans le plan du car standard.
+  Color get placeOccupeeParMoi;
+
+  /// Place choisie par moi dans le plan du car VIP.
+  Color get placeOccupeeParMoiVip;
+
+  /// Place libre dans le plan du car VIP.
+  Color get placeDispoVip;
+
+  /// Rose très pâle (fond des écrans).
+  Color get rosePale;
+
+  /// Icône et libellé de l'onglet actif de la barre de navigation du bas.
+  Color get couleurBottomVavBar;
+
   // ── Couleurs de base ─────────────────────────────────────────────────────
   Color get couleurDfond;
-  Color get bleuClaire;
-  Color get bleuFonce;
-  Color get bleuFonce2;
-  Color get jauneBlanc;
-  Color get vertA;
-  Color get vertB;
-  Color get bleuA;
-  Color get bleuB;
 
   // ── ETV — écran d'accueil (rouge/orange) ─────────────────────────────────
   Color get couleurPrimaireA;
@@ -50,32 +88,48 @@ abstract class AppColors {
   Color get homeGrandeCarte;
   Color get homeButtonPrimary;
   Color get couleurInitiales;
-  Color get couleurTicket;
 }
 
-// ─── Thème ETV Rouge/Orange (défaut ETV) ──────────────────────────────────────
+// ─── Palette ETV ──────────────────────────────────────
 class EtvRedColors implements AppColors {
   const EtvRedColors();
 
+  // ── Rouges ETV ────────────────────────────────────────────────────────────
+  @override
+  Color get rougeVif => const Color(0xFFC8102E);
+  @override
+  Color get rougeBordeau => const Color(0xFF5F1E22);
+  @override
+  Color get ecranDeChargement => const Color.fromARGB(255, 99, 6, 13);
+  @override
+  Color get rougeBordeau2 => const Color(0xFF940002);
+  @override
+  Color get rougeBordeau2B => const Color.fromARGB(255, 160, 0, 2);
+  @override
+  Color get rougeBordeau3 => const Color(0xFF3D0A0E);
+  @override
+  Color get rougeRose => const Color(0xFFCD989D);
+  @override
+  Color get rougeRose2 => const Color.fromARGB(255, 243, 121, 133);
+  @override
+  Color get placeOccupee => const Color.fromARGB(255, 232, 190, 194);
+  @override
+  Color get placeOccupeeParMoi => const Color.fromARGB(255, 227, 191, 12);
+  @override
+  Color get placeOccupeeVip => const Color(0xFFCD989D);
+  @override
+  Color get placeDispoVip => const Color.fromARGB(255, 122, 32, 38);
+  @override
+  Color get placeOccupeeParMoiVip => const Color.fromARGB(255, 227, 191, 12);
+  @override
+  Color get rosePale => const Color(0xFFFFF2F2);
+  @override
+  // Color get couleurBottomVavBar => const Color.fromARGB(255, 211, 42, 45);
+  Color get couleurBottomVavBar => const Color.fromARGB(255, 196, 6, 12);
+  @override
   // ── Couleurs de base ──────────────────────────────────────────────────────
   @override
   Color get couleurDfond => const Color(0xFFb80916);
-  @override
-  Color get bleuClaire => const Color(0xFF004f71);
-  @override
-  Color get bleuFonce => const Color(0xFF0a3752);
-  @override
-  Color get bleuFonce2 => const Color.fromARGB(199, 124, 171, 201);
-  @override
-  Color get jauneBlanc => const Color.fromARGB(255, 250, 244, 178);
-  @override
-  Color get vertA => const Color(0xFF128760);
-  @override
-  Color get vertB => const Color(0xFF1a5441);
-  @override
-  Color get bleuA => const Color.fromARGB(221, 18, 136, 233);
-  @override
-  Color get bleuB => const Color.fromARGB(255, 29, 60, 106);
 
   // ── ETV spécifiques ───────────────────────────────────────────────────────
   @override
@@ -146,104 +200,8 @@ class EtvRedColors implements AppColors {
   @override
   Color get homeButtonPrimary => const Color(0xFFb80916);
   @override
-  Color get couleurTicket => const Color.fromARGB(255, 255, 170, 100);
-  @override
   Color get couleurInitiales => const Color(0xFFf4a52e);
 }
 
-// ─── Thème ETV Jaune  ───────────────────────────────────────────────────────
-class EtvYellowColors implements AppColors {
-  const EtvYellowColors();
-
-  // ── Couleurs de base (identiques au thème rouge — sémantique fixe : plan de sièges) ──
-  @override
-  Color get couleurDfond => const Color(0xFFF2A900);
-  @override
-  Color get bleuClaire => const Color(0xFF004f71);
-  @override
-  Color get bleuFonce => const Color(0xFF0a3752);
-  @override
-  Color get bleuFonce2 => const Color.fromARGB(199, 124, 171, 201);
-  @override
-  Color get jauneBlanc => const Color.fromARGB(255, 250, 244, 178);
-  @override
-  Color get vertA => const Color(0xFF128760);
-  @override
-  Color get vertB => const Color(0xFF1a5441);
-  @override
-  Color get bleuA => const Color.fromARGB(221, 18, 136, 233);
-  @override
-  Color get bleuB => const Color.fromARGB(255, 29, 60, 106);
-
-  // ── ETV spécifiques (jaune/ambre) ────────────────────────────────────────
-  @override
-  Color get couleurPrimaireA => const Color(0xFFF2A900);
-  @override
-  Color get couleurPrimaireB => const Color(0xFFC17900);
-  @override
-  Color get couleurPrimaireC => const Color.fromARGB(255, 255, 224, 163);
-  @override
-  Color get interieurDuCar => const Color.fromARGB(121, 255, 235, 190);
-  @override
-  Color get couleurSecondaireA => const Color(0xFFFF6F00);
-  @override
-  Color get couleurSecondaireB => const Color(0xFFE65100);
-  @override
-  Color get couleurTertiaire => const Color(0xFFFFF3C4);
-
-  // ── Auth ──────────────────────────────────────────────────────────────────
-  @override
-  Color get authBackground => const Color(0xFF2B2107);
-  @override
-  Color get authCardBackground => const Color(0xFF4A3A0E);
-  @override
-  Color get authBorder => const Color(0xFF6B5717);
-  @override
-  Color get authAccent => const Color(0xFFFFC107);
-  @override
-  Color get authButton => const Color(0xFFF2A900);
-  @override
-  Color get authButtonDisabled => const Color(0xFF4A3A0E);
-  @override
-  Color get authTextPrimary => const Color(0xFFFFFFFF);
-  @override
-  Color get authTextSecondary => const Color(0x80FFFFFF);
-  @override
-  Color get authDialogBackground => const Color(0xFF4A3A0E);
-
-  // ── Home ──────────────────────────────────────────────────────────────────
-  @override
-  Color get homeBackground => const Color(0xFFFFFDF5);
-  @override
-  Color get homeCardBackground => const Color(0xFFFFFFFF);
-  @override
-  Color get homeBordurePetiteCarte => const Color.fromARGB(255, 255, 224, 163);
-  @override
-  Color get homeAccent => const Color(0xFFFFC107);
-  @override
-  Color get homeTextPrimary => const Color(0xFF3D2E07);
-  @override
-  Color get homeTabSelected => const Color(0xFFF2A900);
-  @override
-  Color get homeTabUnselected => const Color(0xFF90A4AE);
-  @override
-  Color get homeDrawerBackground => const Color(0xFFC17900);
-  @override
-  Color get homeBandeauBackground => const Color(0xFFFFF8E1);
-  @override
-  Color get homeBandeauBorder => const Color(0xFFFFECB3);
-
-  // ── V2 ────────────────────────────────────────────────────────────────────
-  @override
-  Color get homeHeaderTop => const Color(0xFFF2A900);
-  @override
-  Color get homeHeaderBottom => const Color(0xFFFFC107);
-  @override
-  Color get homeGrandeCarte => const Color.fromARGB(92, 255, 243, 196);
-  @override
-  Color get homeButtonPrimary => const Color(0xFFF2A900);
-  @override
-  Color get couleurTicket => const Color.fromARGB(255, 255, 213, 128);
-  @override
-  Color get couleurInitiales => const Color(0xFFFFC107);
-}
+/// Icône VIP unique de toute l'application (celle de l'onglet VIP de l'accueil).
+const IconData kIconeVip = Icons.workspace_premium_outlined;

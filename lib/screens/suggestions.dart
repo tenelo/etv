@@ -88,7 +88,11 @@ class _Suggestion {
 
 // ──────────────────────────────────────────────────────────────────────────────
 class Suggestions extends StatefulWidget {
-  const Suggestions({super.key, required this.idUtilisateur, this.ongletInitial = 0});
+  const Suggestions({
+    super.key,
+    required this.idUtilisateur,
+    this.ongletInitial = 0,
+  });
   final String idUtilisateur;
   final int ongletInitial;
 
@@ -119,7 +123,11 @@ class _SuggestionsState extends State<Suggestions>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this, initialIndex: widget.ongletInitial);
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.ongletInitial,
+    );
     _messageCtrl.addListener(() => setState(() {}));
     _chargerProfil();
     _chargerSuggestions();
@@ -880,19 +888,42 @@ class _SuggestionsState extends State<Suggestions>
                   decoration: BoxDecoration(
                     color: const Color(0xFF10B981).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.25)),
+                    border: Border.all(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                    ),
                   ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: const [
-                      Icon(Icons.reply_rounded, size: 13, color: Color(0xFF10B981)),
-                      SizedBox(width: 5),
-                      Text('Réponse de ETV',
-                          style: TextStyle(color: Color(0xFF10B981), fontSize: 11, fontWeight: FontWeight.w700)),
-                    ]),
-                    const SizedBox(height: 5),
-                    Text(s.reponse!,
-                        style: TextStyle(color: c.homeTextPrimary.withValues(alpha: 0.8), fontSize: 12.5, height: 1.4)),
-                  ]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: const [
+                          Icon(
+                            Icons.reply_rounded,
+                            size: 13,
+                            color: Color(0xFF10B981),
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Réponse de ETV',
+                            style: TextStyle(
+                              color: Color(0xFF10B981),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        s.reponse!,
+                        style: TextStyle(
+                          color: c.homeTextPrimary.withValues(alpha: 0.8),
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
 

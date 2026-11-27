@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
+import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/services/api_client.dart';
@@ -72,7 +73,9 @@ class _ReservationState extends State<Reservation> {
   Future<bool> _afficherConfirmation() async {
     final c = Config.colors;
     final bool vip = _isVip;
-    final Color accent = vip ? const Color(0xFFFFC107) : c.homeButtonPrimary;
+    final Color accent = vip ? c.couleurSecondaireA : c.homeButtonPrimary;
+    // Texte lisible sur l'en-tete : sombre sur l'or ETV, blanc sur le rouge.
+    final Color surEntete = vip ? c.homeTextPrimary : Colors.white;
     final int total = widget.prixUnitaire * widget.nombreDeTicket;
     final String totalFmt = total.toString().replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
@@ -109,7 +112,7 @@ class _ReservationState extends State<Reservation> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: vip
-                          ? [const Color(0xFFFFC107), const Color(0xFFFF8F00)]
+                          ? [c.couleurSecondaireA, c.couleurSecondaireB]
                           : [c.homeHeaderTop, c.homeButtonPrimary],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -126,57 +129,70 @@ class _ReservationState extends State<Reservation> {
                           color: Colors.white.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Text(
-                          vip ? '★ VIP' : 'STANDARD',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                            letterSpacing: 1,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (vip) ...[
+                              Icon(kIconeVip, color: surEntete, size: 14),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              vip ? 'VIP' : 'STANDARD',
+                              style: TextStyle(
+                                color: surEntete,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(
+                      // Trajet complet : reduit si besoin, jamais tronque
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
                               widget.depart,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                color: surEntete,
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                               ),
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10),
-                            child: Icon(
-                              Icons.arrow_forward_rounded,
-                              color: Colors.white,
-                              size: 20,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: Icon(
+                                Icons.arrow_forward_rounded,
+                                color: surEntete,
+                                size: 20,
+                              ),
                             ),
-                          ),
-                          Flexible(
-                            child: Text(
+                            Text(
                               widget.destination,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                color: surEntete,
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                               ),
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         '${widget.date} · ${formaterHeure(widget.heure)} h',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
+                          color: surEntete.withValues(alpha: 0.9),
                           fontSize: 12,
                         ),
                       ),
@@ -259,7 +275,7 @@ class _ReservationState extends State<Reservation> {
                           style: FilledButton.styleFrom(
                             backgroundColor: accent,
                             foregroundColor: vip
-                                ? Colors.black87
+                                ? c.homeTextPrimary
                                 : Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
@@ -327,8 +343,8 @@ class _ReservationState extends State<Reservation> {
       final payload = {
         'documentId':
             (widget.documentId != null && widget.documentId!.isNotEmpty)
-                ? widget.documentId!
-                : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h',
+            ? widget.documentId!
+            : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h',
         'idUtilisateur': widget.id,
         'nom': widget.nom,
         'telephone': widget.contact,
@@ -377,21 +393,28 @@ class _ReservationState extends State<Reservation> {
   }
 
   void _afficherSucces() {
+    final c = Config.colors;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 4),
-        backgroundColor: const Color.fromARGB(255, 1, 79, 4),
+        backgroundColor: c.couleurSecondaireA,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
-            SizedBox(width: 10),
-            Text(
-              'Réservation confirmée avec succès !',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
+            Icon(
+              Icons.check_circle_outline,
+              color: c.homeTextPrimary,
+              size: 18,
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Réservation confirmée avec succès !',
+                style: TextStyle(
+                  color: c.homeTextPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -425,14 +448,10 @@ class _ReservationState extends State<Reservation> {
     final c = Config.colors;
     final double screenW = MediaQuery.of(context).size.width;
 
-    final Color headerTop = _isVip
-        ? c.authButtonDisabled
-        : c.authButtonDisabled;
-    final Color headerBot = _isVip
-        ? const Color(0xFF12122A)
-        : c.authButtonDisabled;
+    final Color headerTop = c.authButtonDisabled;
+    final Color headerBot = c.authButtonDisabled;
     final Color accentColor = _isVip
-        ? const Color(0xFFFFD700)
+        ? c.couleurSecondaireA
         : c.authButtonDisabled;
     final int total = widget.prixUnitaire * widget.nombreDeTicket;
 
@@ -470,57 +489,75 @@ class _ReservationState extends State<Reservation> {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFD700),
+                                color: c.couleurSecondaireA,
                                 borderRadius: BorderRadius.circular(20),
                               ),
-                              child: const Text(
-                                '★ VIP',
-                                style: TextStyle(
-                                  color: Color(0xFF12122A),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    kIconeVip,
+                                    color: c.homeTextPrimary,
+                                    size: 12,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'VIP',
+                                    style: TextStyle(
+                                      color: c.homeTextPrimary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           // ── Trajet ─────────────────────────────────────────
-                          Row(
-                            children: [
-                              Text(
-                                widget.depart,
-                                style: TextStyle(
-                                  color: _isVip
-                                      ? const Color(0xFFFFD700)
-                                      : Colors.white,
-                                  fontSize: screenW * 0.055,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                child: Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: _isVip
-                                      ? const Color(0xFFFFD700)
-                                      : Colors.white,
-                                  size: 20,
-                                ),
-                              ),
-                              Flexible(
-                                child: Text(
-                                  widget.destination,
+                          // Trajet complet : reduit si besoin, jamais tronque
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.depart,
+                                  maxLines: 1,
+                                  softWrap: false,
                                   style: TextStyle(
                                     color: _isVip
-                                        ? const Color(0xFFFFD700)
+                                        ? c.couleurSecondaireA
                                         : Colors.white,
                                     fontSize: screenW * 0.055,
                                     fontWeight: FontWeight.bold,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                            ],
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  child: Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: _isVip
+                                        ? c.couleurSecondaireA
+                                        : Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                                Text(
+                                  widget.destination,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    color: _isVip
+                                        ? c.couleurSecondaireA
+                                        : Colors.white,
+                                    fontSize: screenW * 0.055,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 6),
                           // ── Date · Heure ───────────────────────────────────
@@ -614,12 +651,12 @@ class _ReservationState extends State<Reservation> {
                           _divider(c),
                           _recapLigne(
                             _isVip
-                                ? Icons.star_rounded
+                                ? kIconeVip
                                 : Icons.airline_seat_recline_normal_outlined,
                             'Classe',
-                            _isVip ? '★ VIP' : 'Standard',
+                            _isVip ? 'VIP' : 'Standard',
                             c,
-                            valueColor: _isVip ? const Color(0xFFFFD700) : null,
+                            valueColor: _isVip ? c.couleurSecondaireB : null,
                           ),
                           _divider(c),
                           // ── Total ──────────────────────────────────────────
@@ -705,7 +742,7 @@ class _ReservationState extends State<Reservation> {
               backgroundColor: _isLoading
                   ? accentColor.withValues(alpha: 0.5)
                   : accentColor,
-              foregroundColor: _isVip ? const Color(0xFF12122A) : Colors.white,
+              foregroundColor: _isVip ? c.homeTextPrimary : Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),

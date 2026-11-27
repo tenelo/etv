@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/authentification/pin_unlock.dart';
+import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/screens/choixPlace.dart';
@@ -15,7 +16,6 @@ import 'package:etv/screens/choixPlaceVip.dart';
 import 'package:etv/services/api_client.dart';
 
 String? dateFormatee, idMois, idMoisAnnee, idAnnee;
-final Color vertVip = Color.fromARGB(255, 2, 215, 27);
 
 class Commande extends StatefulWidget {
   const Commande({
@@ -302,8 +302,8 @@ class _CommandeState extends State<Commande> {
                     return Colors.white;
                   }
                   if (states.contains(WidgetState.disabled)) return null;
-                  // Dates disponibles → et leurs couleurs → si VIP → vert, sinon → bleu foncé
-                  return _isVip ? vertVip : c.bleuFonce2;
+                  // Dates disponibles → et leurs couleurs → si VIP → or ETV, sinon → bleu foncé
+                  return _isVip ? c.couleurSecondaireA : c.rougeBordeau;
                 }),
                 dayStyle: const TextStyle(
                   fontWeight: FontWeight.bold,
@@ -312,7 +312,7 @@ class _CommandeState extends State<Commande> {
                 // Couleur du cercle de sélection
                 dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
                   if (states.contains(WidgetState.selected)) {
-                    return _isVip ? vertVip : c.homeButtonPrimary;
+                    return _isVip ? c.couleurSecondaireA : c.homeButtonPrimary;
                   }
                   return null;
                 }),
@@ -322,7 +322,9 @@ class _CommandeState extends State<Commande> {
                       !states.contains(WidgetState.selected)) {
                     return CircleBorder(
                       side: BorderSide(
-                        color: _isVip ? vertVip : c.homeButtonPrimary,
+                        color: _isVip
+                            ? c.couleurSecondaireA
+                            : c.homeButtonPrimary,
                         width: 1.8,
                       ),
                     );
@@ -332,13 +334,13 @@ class _CommandeState extends State<Commande> {
                 cancelButtonStyle: TextButton.styleFrom(
                   textStyle: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Colors.red,
+                    color: c.authButtonDisabled,
                   ),
                 ),
                 confirmButtonStyle: ElevatedButton.styleFrom(
                   textStyle: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: _isVip ? vertVip : c.homeTextPrimary,
+                    color: _isVip ? c.couleurSecondaireA : c.homeTextPrimary,
                   ),
                 ),
               ),
@@ -440,44 +442,58 @@ class _CommandeState extends State<Commande> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Départ
-                  Flexible(
-                    child: Text(
-                      widget.depart,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: screenWidth * 0.040,
-                        fontWeight: FontWeight.bold,
+                  // Trajet complet (réduit si besoin, jamais tronqué)
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Départ
+                          Text(
+                            widget.depart,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              color: accentColor,
+                              fontSize: screenWidth * 0.040,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            // Icon de bus
+                            child: Icon(
+                              Icons.airport_shuttle_sharp,
+                              color: c.homeAccent,
+                              size: 14,
+                            ),
+                          ),
+                          // Destination
+                          Text(
+                            widget.destination,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              color: accentColor,
+                              fontSize: screenWidth * 0.040,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (_isVip) ...[
+                            const SizedBox(width: 6),
+                            Icon(
+                              kIconeVip,
+                              color: c.couleurSecondaireA,
+                              size: 16,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    // Icon de bus
-                    child: Icon(
-                      Icons.airport_shuttle_sharp,
-                      color: c.homeAccent,
-                      size: 14,
-                    ),
-                  ),
-                  // Destination
-                  Flexible(
-                    child: Text(
-                      widget.destination,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: screenWidth * 0.040,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  if (_isVip) ...[
-                    Icon(Icons.star_rounded, color: c.homeAccent, size: 16),
-                  ],
-                  const Expanded(child: SizedBox()),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,

@@ -77,7 +77,7 @@ class VersionCheck {
         child: AlertDialog(
           title: Row(
             children: [
-              Icon(Icons.system_update, color: c.bleuFonce2),
+              Icon(Icons.system_update, color: c.rougeBordeau),
               SizedBox(width: 10),
               Expanded(child: Text('Mise à jour requise')),
             ],
@@ -105,7 +105,7 @@ class VersionCheck {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.new_releases_outlined, color: c.bleuFonce2),
+            Icon(Icons.new_releases_outlined, color: c.rougeBordeau),
             SizedBox(width: 10),
             Expanded(child: Text('Nouvelle version disponible')),
           ],

@@ -11,6 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/bloc/state.dart';
+import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/auth_service.dart';
 import 'package:etv/models/models.dart';
@@ -18,13 +19,24 @@ import 'package:etv/screens/listeTicketAvantpaiement.dart';
 import 'package:etv/services/api_client.dart';
 import 'package:etv/services/token_storage.dart';
 
-// ── Couleurs VIP ───────────────────────────────────
-const Color _vipOr = Color(0xFF00D87E);
+// ── Couleurs VIP (identité ETV : VIP = or) ─────────
+// Libre = or pâle contour or, ma place = rouge ETV plein,
+// occupée / réservée = gris.
+/// Agrandissement des fauteuils VIP (1.0 = taille d'origine).
+/// Les fauteuils, accoudoirs, dossiers et numéros grandissent ensemble ;
+/// la taille du car ne change pas.
+const double _agrandissementVip = 1.10;
+
+Color get _vipOr => Config.colors.couleurSecondaireA;
 const Color _vipFond = Color.fromARGB(255, 255, 255, 255);
-const Color _vipSiege = Color.fromARGB(255, 227, 246, 237);
-const Color _vipSiegeSelectionne = Color(0xFF00D87E);
+Color get _vipSiege => Config.colors.placeDispoVip;
+Color get _vipSiegeOccupe => Config.colors.placeOccupeeVip;
 const Color _vipSiegeReserve = Color.fromARGB(255, 198, 197, 197);
-const Color _vipMaPlace = Color.fromARGB(255, 117, 250, 2);
+Color get _vipMaPlace => Config.colors.placeOccupeeParMoiVip;
+// Accoudoirs / dossier des sièges VIP (or soutenu).
+Color get _vipAccoudoir => Config.colors.couleurSecondaireB;
+// Siège chauffeur : ton sombre neutre.
+const Color _vipChauffeur = Color(0xFF424242);
 
 class ChoixPlacesVip extends StatefulWidget {
   const ChoixPlacesVip({
@@ -67,8 +79,8 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
   // documentId resolu (recu de commande.dart) ou reconstruit en repli.
   String get _documentId =>
       (widget.documentId != null && widget.documentId!.isNotEmpty)
-          ? widget.documentId!
-          : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h';
+      ? widget.documentId!
+      : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h';
 
   int _seconds = 150;
   late Timer _timer;
@@ -183,11 +195,10 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
                   .where((p) => p['estAMoi'] == true)
                   .map((p) => p['place'] as int),
             );
-            _occupiedSeats = Set<int>.from(
-              placesData.map((p) => p['place'] as int),
-            )
-              ..removeAll(_selectedSeats)
-              ..removeAll(_mesPlacesAchetees);
+            _occupiedSeats =
+                Set<int>.from(placesData.map((p) => p['place'] as int))
+                  ..removeAll(_selectedSeats)
+                  ..removeAll(_mesPlacesAchetees);
             _isLoading = false;
           });
         }
@@ -394,10 +405,13 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
-            title: const Center(
+            title: Center(
               child: Text(
                 'Aucune place',
-                style: TextStyle(color: _vipOr, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: Config.colors.authButtonDisabled,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             content: const Text(
@@ -407,9 +421,12 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
+                child: Text(
                   'OK',
-                  style: TextStyle(color: _vipOr, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: Config.colors.authButtonDisabled,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -426,7 +443,8 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
             (n) => PlacesVip(
               key: ValueKey(n),
               numero: n,
-              isSelected: _selectedSeats.contains(n) || _mesPlacesAchetees.contains(n),
+              isSelected:
+                  _selectedSeats.contains(n) || _mesPlacesAchetees.contains(n),
               isLoading: _loadingSeats.contains(n),
               isOccupied: _occupiedSeats.contains(n),
               onTap: () => _onSeatTap(n),
@@ -445,39 +463,59 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
     return Scaffold(
       backgroundColor: _vipFond,
       appBar: AppBar(
-        toolbarHeight: screenHeight * 0.06,
+        toolbarHeight: screenHeight * 0.07,
         iconTheme: IconThemeData(color: c.homeAccent),
-        backgroundColor: c.vertB,
+        backgroundColor: c.authButtonDisabled,
         elevation: 0,
         centerTitle: true,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.star, color: _vipOr, size: 14),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                "${widget.depart} → ${widget.destination}  ${widget.heure} h",
-                style: TextStyle(
-                  color: _vipOr,
-                  fontWeight: FontWeight.bold,
-                  fontSize: screenWidth * 0.038,
-                ),
-                overflow: TextOverflow.ellipsis,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(kIconeVip, color: _vipOr, size: screenWidth * 0.045),
+                  const SizedBox(width: 6),
+                  Text(
+                    "${widget.depart} → ${widget.destination}",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: screenWidth * 0.040,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              Text(
+                "${widget.date} • ${formaterHeure(widget.heure)} h",
+                style: TextStyle(
+                  color: c.couleurTertiaire,
+                  fontWeight: FontWeight.w500,
+                  fontSize: screenWidth * 0.030,
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           Padding(
             padding: EdgeInsets.only(right: screenWidth * 0.02),
             child: Center(
-              child: Text(
-                '$_seconds s',
-                style: TextStyle(
-                  color: _seconds <= 10 ? Colors.red : c.homeAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: screenWidth * 0.040,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: _seconds <= 10 ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$_seconds s',
+                  style: TextStyle(
+                    color: _seconds <= 10 ? c.authButtonDisabled : _vipOr,
+                    fontWeight: FontWeight.bold,
+                    fontSize: screenWidth * 0.040,
+                  ),
                 ),
               ),
             ),
@@ -487,17 +525,17 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
               return IconButton(
                 onPressed: () => _naviguerVersTickets(context, state),
                 icon: badges.Badge(
-                  badgeStyle: const badges.BadgeStyle(badgeColor: _vipOr),
+                  badgeStyle: badges.BadgeStyle(badgeColor: _vipOr),
                   badgeAnimation: const badges.BadgeAnimation.fade(),
                   position: badges.BadgePosition.topEnd(top: -12, end: -10),
                   badgeContent: Text(
                     "${state.tickets}",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: _vipFond,
+                      color: c.homeTextPrimary,
                     ),
                   ),
-                  child: const Icon(Icons.receipt_outlined, color: _vipOr),
+                  child: Icon(Icons.receipt_outlined, color: _vipOr),
                 ),
               );
             },
@@ -505,9 +543,9 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: _vipOr))
+          ? Center(child: CircularProgressIndicator(color: _vipOr))
           : Container(
-              color: const Color(0xFFF0FBF5),
+              color: c.homeBackground,
               child: Center(
                 child: SingleChildScrollView(
                   child: SizedBox(
@@ -520,22 +558,12 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
                           borderRadius: const BorderRadius.all(
                             Radius.circular(50),
                           ),
-                          color: const Color.fromARGB(255, 227, 252, 237),
+                          color: c.couleurTertiaire.withValues(alpha: 0.35),
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
+                          padding: const EdgeInsets.only(top: 4.0),
                           child: Column(
                             children: [
-                              // ── DERNIÈRE RANGÉE ──────────────────────────
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  _rangee2([50, 49]),
-                                  SizedBox(width: screenWidth * 0.09),
-                                  _rangee2([48, 47]),
-                                ],
-                              ),
-
                               // ── CORPS DU BUS 2+2 ─────────────────────────
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -546,6 +574,9 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
+                                      // Dernière rangée (dans la même colonne
+                                      // pour être alignée sur les autres).
+                                      _rangee2([50, 49]),
                                       _rangee2([41, 42]),
                                       _rangee2([37, 38]),
                                       _rangee2([33, 34]),
@@ -587,6 +618,8 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
+                                      // Dernière rangée.
+                                      _rangee2([48, 47]),
                                       _rangee2([45, 46]),
                                       _rangee2([43, 44]),
                                       _rangee2([39, 40]),
@@ -644,9 +677,9 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
       floatingActionButton: BlocBuilder<BlocCompteur, CompteurState>(
         builder: (context, state) {
           return badges.Badge(
-            badgeStyle: const badges.BadgeStyle(
-              badgeColor: _vipFond,
-              padding: EdgeInsets.all(6),
+            badgeStyle: badges.BadgeStyle(
+              badgeColor: c.authButtonDisabled,
+              padding: const EdgeInsets.all(6),
             ),
             badgeAnimation: const badges.BadgeAnimation.fade(),
             position: badges.BadgePosition.topEnd(top: -10, end: -6),
@@ -655,7 +688,7 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
-                color: _vipOr,
+                color: _vipFond,
               ),
             ),
             child: FloatingActionButton(
@@ -664,7 +697,7 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
               child: Text(
                 'Valider',
                 style: TextStyle(
-                  color: _vipFond,
+                  color: c.homeTextPrimary,
                   fontSize: screenWidth * 0.035,
                   fontWeight: FontWeight.bold,
                 ),
@@ -697,20 +730,17 @@ class PlacesVip extends StatelessWidget {
   Widget build(BuildContext context) {
     final double screenWidth = MediaQuery.of(context).size.width;
     final double siegeSize = petitEcran
-        ? screenWidth * 0.090
-        : screenWidth * 0.093;
+        ? screenWidth * 0.090 * _agrandissementVip
+        : screenWidth * 0.093 * _agrandissementVip;
 
     final Color couleur = isSelected
         ? _vipMaPlace
         : isOccupied
-        ? _vipSiegeSelectionne
+        ? _vipSiegeOccupe
         : _vipSiege;
 
-    final Color textColor = isSelected
-        ? Colors.black87
-        : isOccupied
-        ? Colors.white
-        : const Color(0xFF006B3C);
+    // Numéros des sièges en blanc (libre, occupé ou choisi).
+    const Color textColor = Colors.white;
 
     return GestureDetector(
       onTap: onTap,
@@ -723,13 +753,11 @@ class PlacesVip extends StatelessWidget {
               SizedBox(
                 height: siegeSize,
                 width: siegeSize,
-                child: const CircularProgressIndicator(
-                  color: _vipOr,
-                  strokeWidth: 2,
-                ),
+                child: CircularProgressIndicator(color: _vipOr, strokeWidth: 2),
               )
             else
               Card(
+                margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 color: couleur,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -747,47 +775,47 @@ class PlacesVip extends StatelessWidget {
                       style: TextStyle(
                         color: textColor,
                         fontWeight: FontWeight.bold,
-                        fontSize: screenWidth * 0.030,
+                        fontSize: screenWidth * 0.030 * _agrandissementVip,
                       ),
                     ),
                   ),
                 ),
               ),
             Positioned(
-              left: -screenWidth * 0.005,
+              left: -screenWidth * 0.005 * _agrandissementVip,
               child: Card(
-                color: _vipOr,
+                color: _vipAccoudoir,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: SizedBox(
                   height: siegeSize * 0.5,
-                  width: screenWidth * 0.015,
+                  width: screenWidth * 0.015 * _agrandissementVip,
                 ),
               ),
             ),
             Positioned(
-              right: -screenWidth * 0.005,
+              right: -screenWidth * 0.005 * _agrandissementVip,
               child: Card(
-                color: _vipOr,
+                color: _vipAccoudoir,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: SizedBox(
                   height: siegeSize * 0.5,
-                  width: screenWidth * 0.015,
+                  width: screenWidth * 0.015 * _agrandissementVip,
                 ),
               ),
             ),
             Positioned(
-              top: -screenWidth * 0.008,
+              top: -screenWidth * 0.008 * _agrandissementVip,
               child: Card(
-                color: _vipOr,
+                color: _vipAccoudoir,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: SizedBox(
-                  height: screenWidth * 0.015,
+                  height: screenWidth * 0.015 * _agrandissementVip,
                   width: siegeSize * 0.65,
                 ),
               ),
@@ -808,8 +836,8 @@ class PlacesVipReservees extends StatelessWidget {
   Widget build(BuildContext context) {
     final double screenWidth = MediaQuery.of(context).size.width;
     final double siegeSize = petitEcran
-        ? screenWidth * 0.085
-        : screenWidth * 0.095;
+        ? screenWidth * 0.085 * _agrandissementVip
+        : screenWidth * 0.095 * _agrandissementVip;
 
     return Container(
       margin: EdgeInsets.all(screenWidth * 0.003),
@@ -837,40 +865,40 @@ class PlacesVipReservees extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: -screenWidth * 0.005,
+            left: -screenWidth * 0.005 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               child: SizedBox(
                 height: siegeSize * 0.5,
-                width: screenWidth * 0.015,
+                width: screenWidth * 0.015 * _agrandissementVip,
               ),
             ),
           ),
           Positioned(
-            right: -screenWidth * 0.005,
+            right: -screenWidth * 0.005 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               child: SizedBox(
                 height: siegeSize * 0.5,
-                width: screenWidth * 0.015,
+                width: screenWidth * 0.015 * _agrandissementVip,
               ),
             ),
           ),
           Positioned(
-            top: -screenWidth * 0.008,
+            top: -screenWidth * 0.008 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               child: SizedBox(
-                height: screenWidth * 0.015,
+                height: screenWidth * 0.015 * _agrandissementVip,
                 width: siegeSize * 0.65,
               ),
             ),
@@ -887,11 +915,10 @@ class PlacesVipChauffeur extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Config.colors;
     final double screenWidth = MediaQuery.of(context).size.width;
     final double siegeSize = petitEcran
-        ? screenWidth * 0.085
-        : screenWidth * 0.090;
+        ? screenWidth * 0.085 * _agrandissementVip
+        : screenWidth * 0.090 * _agrandissementVip;
 
     return Container(
       margin: EdgeInsets.all(screenWidth * 0.003),
@@ -900,47 +927,47 @@ class PlacesVipChauffeur extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Card(
-            color: c.vertB,
+            color: _vipChauffeur,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
             child: SizedBox(height: siegeSize, width: siegeSize),
           ),
           Positioned(
-            left: -screenWidth * 0.005,
+            left: -screenWidth * 0.005 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               child: SizedBox(
                 height: siegeSize * 0.5,
-                width: screenWidth * 0.015,
+                width: screenWidth * 0.015 * _agrandissementVip,
               ),
             ),
           ),
           Positioned(
-            right: -screenWidth * 0.005,
+            right: -screenWidth * 0.005 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               child: SizedBox(
                 height: siegeSize * 0.5,
-                width: screenWidth * 0.015,
+                width: screenWidth * 0.015 * _agrandissementVip,
               ),
             ),
           ),
           Positioned(
-            top: -screenWidth * 0.008,
+            top: -screenWidth * 0.008 * _agrandissementVip,
             child: Card(
-              color: _vipOr,
+              color: _vipAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               child: SizedBox(
-                height: screenWidth * 0.015,
+                height: screenWidth * 0.015 * _agrandissementVip,
                 width: siegeSize * 0.65,
               ),
             ),

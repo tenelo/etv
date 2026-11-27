@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/models/models.dart';
 import 'package:etv/services/api_client.dart';
 
-// ── VIP constants ─────────────────────────────────────────────────────────────
-final Color vertVIP = const Color.fromARGB(255, 2, 136, 80);
+// ── Couleur VIP : or ETV ──────────────────────────────────────────────────────
+Color get orVIP => Config.colors.couleurSecondaireA;
 
 // ── Helper: parse "Ferké Abidjan" → (depart, destination) ────────────────────
 (String, String) _parseAxe(String axe) {
@@ -164,8 +165,8 @@ class _InformationPrixState extends State<InformationPrix> {
                 const SizedBox(height: 8),
                 _enteteSection(
                   'TARIFS VIP',
-                  Icons.star_rounded,
-                  const Color.fromARGB(255, 1, 130, 67),
+                  kIconeVip,
+                  c.couleurSecondaireB,
                 ),
                 const SizedBox(height: 10),
                 ...vip.map(
@@ -329,7 +330,7 @@ class _InformationPrixState extends State<InformationPrix> {
       decoration: BoxDecoration(
         color: c.homeCardBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.homeBordurePetiteCarte, width: 1),
+        border: Border.all(color: orVIP, width: 1),
       ),
       child: Column(
         children: [
@@ -338,8 +339,7 @@ class _InformationPrixState extends State<InformationPrix> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: const Color.fromARGB(255, 210, 248, 230),
-
+              color: c.couleurTertiaire,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(16),
                 topRight: Radius.circular(16),
@@ -348,19 +348,19 @@ class _InformationPrixState extends State<InformationPrix> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.star_rounded, color: vertVIP, size: 16),
+                Icon(kIconeVip, color: c.couleurSecondaireB, size: 16),
                 const SizedBox(width: 6),
                 Text(
                   'ETV VIP',
                   style: TextStyle(
-                    color: const Color.fromARGB(255, 1, 130, 67),
+                    color: c.homeTextPrimary,
                     fontFamily: 'Lobster',
                     fontSize: screenWidth * 0.045,
                     letterSpacing: 3,
                   ),
                 ),
                 const SizedBox(width: 6),
-                Icon(Icons.star_rounded, color: vertVIP, size: 16),
+                Icon(kIconeVip, color: c.couleurSecondaireB, size: 16),
               ],
             ),
           ),
@@ -375,20 +375,20 @@ class _InformationPrixState extends State<InformationPrix> {
                     Text(
                       tarif.depart,
                       style: TextStyle(
-                        color: const Color.fromARGB(255, 1, 130, 67),
+                        color: c.homeTextPrimary,
                         fontWeight: FontWeight.bold,
                         fontSize: screenWidth * 0.036,
                       ),
                     ),
                     Icon(
                       Icons.sync_alt_outlined,
-                      color: const Color.fromARGB(255, 1, 130, 67),
+                      color: orVIP,
                       size: 18,
                     ),
                     Text(
                       tarif.destination,
                       style: TextStyle(
-                        color: const Color.fromARGB(255, 1, 130, 67),
+                        color: c.homeTextPrimary,
                         fontWeight: FontWeight.bold,
                         fontSize: screenWidth * 0.036,
                       ),
@@ -429,13 +429,13 @@ class _InformationPrixState extends State<InformationPrix> {
               ],
             ),
           ),
-          Divider(height: 0, color: const Color.fromARGB(255, 1, 130, 67)),
+          Divider(height: 0, color: orVIP),
           // Prix
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
-              color: c.homeAccent.withValues(alpha: 0.08),
+              color: orVIP.withValues(alpha: 0.10),
               borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(16),
                 bottomRight: Radius.circular(16),
@@ -445,7 +445,7 @@ class _InformationPrixState extends State<InformationPrix> {
               child: Text(
                 '${tarif.prix} FCFA',
                 style: TextStyle(
-                  color: const Color.fromARGB(255, 1, 130, 67),
+                  color: c.couleurSecondaireB,
                   fontWeight: FontWeight.bold,
                   fontSize: screenWidth * 0.042,
                 ),

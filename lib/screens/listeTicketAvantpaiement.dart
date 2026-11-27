@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/screens/reservation.dart';
@@ -50,6 +51,17 @@ class _TicketsState extends State<Tickets> {
   bool _isLoading = false;
   bool _isNavigating = false;
 
+  // Ticket VIP = or ETV ; ticket standard = rouge ETV.
+  bool get _isVip => widget.typeVoyage == 'vip';
+  Color get _fondTicket => _isVip
+      ? Config.colors.couleurSecondaireA
+      : Config.colors.authButtonDisabled;
+  Color get _texteTicket =>
+      _isVip ? Config.colors.homeTextPrimary : Colors.white;
+  Color get _libelleTicket => _isVip
+      ? Config.colors.homeTextPrimary.withValues(alpha: 0.70)
+      : Colors.white70;
+
   @override
   void dispose() {
     // Ne pas nettoyer si l'utilisateur navigue vers une autre page
@@ -92,7 +104,7 @@ class _TicketsState extends State<Tickets> {
                   padding: const EdgeInsets.only(bottom: 8.0),
                   child: TicketMaterial(
                     height: 100,
-                    colorBackground: const Color.fromARGB(210, 48, 196, 222),
+                    colorBackground: _fondTicket,
                     colorShadow: Colors.white,
                     shadowSize: 2,
                     radiusBorder: 8,
@@ -185,7 +197,8 @@ class _TicketsState extends State<Tickets> {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Config.colors.jauneBlanc,
+              backgroundColor: Config.colors.authButtonDisabled,
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(30.0),
               ),
@@ -196,7 +209,10 @@ class _TicketsState extends State<Tickets> {
                   )
                 : const Text(
                     "Réserver maintenant",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
           ),
         ),
@@ -226,36 +242,40 @@ class _TicketsState extends State<Tickets> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       "Départ du : ",
                       style: TextStyle(
                         decorationColor: Colors.white,
                         fontWeight: FontWeight.bold,
-                        color: Color.fromARGB(255, 100, 99, 99),
+                        color: _libelleTicket,
                       ),
                     ),
                     Text(
                       date,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: _texteTicket,
+                      ),
                     ),
                   ],
                 ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       "Heure de départ : ",
                       style: TextStyle(
                         decorationColor: Colors.white,
                         fontWeight: FontWeight.bold,
-                        color: Color.fromARGB(255, 100, 99, 99),
+                        color: _libelleTicket,
                       ),
                     ),
                     Text(
                       formaterHeure(heure),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
+                        color: _texteTicket,
                       ),
                     ),
                   ],
@@ -263,20 +283,21 @@ class _TicketsState extends State<Tickets> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       "Siège : ",
                       style: TextStyle(
                         fontSize: 16,
                         decorationColor: Colors.white,
                         fontWeight: FontWeight.bold,
-                        color: Color.fromARGB(255, 100, 99, 99),
+                        color: _libelleTicket,
                       ),
                     ),
                     Text(
                       "N° $numeroDePlace",
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
+                        color: _texteTicket,
                       ),
                     ),
                   ],
@@ -290,20 +311,25 @@ class _TicketsState extends State<Tickets> {
   }
 
   Widget _buildRight() {
+    // Logo lisible : or sur ticket rouge, rouge sur ticket or (VIP).
+    final Color couleurLogo = _isVip
+        ? Config.colors.authButtonDisabled
+        : Config.colors.couleurSecondaireA;
     return Center(
-      child: Text(
-        "ETV",
-        style: TextStyle(
-          decorationColor: Colors.white,
-          color: Config.colors.vertB,
-          fontFamily: 'Lobster',
-          shadows: const [
-            Shadow(color: Colors.white, offset: Offset(1, 1), blurRadius: 1),
-            Shadow(color: Colors.white, offset: Offset(-1, -1), blurRadius: 1),
-            Shadow(color: Colors.white, offset: Offset(1, -1), blurRadius: 1),
-            Shadow(color: Colors.white, offset: Offset(-1, 1), blurRadius: 1),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            "ETV",
+            style: TextStyle(
+              color: couleurLogo,
+              fontFamily: 'Lobster',
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (_isVip) Icon(kIconeVip, color: couleurLogo, size: 18),
+        ],
       ),
     );
   }

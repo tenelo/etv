@@ -17,11 +17,16 @@ import 'package:etv/screens/listeTicketAvantpaiement.dart';
 import 'package:etv/services/api_client.dart';
 import 'package:etv/services/token_storage.dart';
 
-// ── Couleurs standard ──────────────────────────────
-const Color _couleurDispo = Color.fromARGB(226, 10, 41, 66);
-const Color _couleurPrise = Color.fromARGB(255, 182, 214, 251);
-const Color _couleurMaPlace = Color.fromARGB(255, 6, 68, 240);
+// ── Couleurs standard (identité ETV) ───────────────
+// Libre = rouge ETV, ma place = or ETV, occupée / réservée = gris.
+Color get _couleurDispo => Config.colors.authButtonDisabled;
+Color get _couleurPrise => Config.colors.placeOccupee;
+Color get _couleurMaPlace => Config.colors.placeOccupeeParMoi;
 const Color _couleurVendu = Color.fromARGB(255, 198, 197, 197);
+// Accoudoirs / dossier des sièges (rose pâle ETV).
+Color get _couleurAccoudoir => Config.colors.couleurPrimaireC;
+// Siège chauffeur : ton sombre neutre.
+const Color _couleurChauffeur = Color(0xFF424242);
 
 class ChoixPlaces extends StatefulWidget {
   const ChoixPlaces({
@@ -425,16 +430,30 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
     return Scaffold(
       backgroundColor: c.homeBackground,
       appBar: AppBar(
-        toolbarHeight: hauteurEcran * 0.06,
+        toolbarHeight: hauteurEcran * 0.07,
         iconTheme: IconThemeData(color: c.homeAccent),
-        title: Center(
-          child: Text(
-            "${widget.depart} -> ${widget.destination}  ${formaterHeure(widget.heure)} h",
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
-              fontSize: largeurEcran * 0.040,
-            ),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                "${widget.depart} → ${widget.destination}",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: largeurEcran * 0.040,
+                ),
+              ),
+              Text(
+                "${widget.date} • ${formaterHeure(widget.heure)} h",
+                style: TextStyle(
+                  color: c.couleurTertiaire,
+                  fontWeight: FontWeight.w500,
+                  fontSize: largeurEcran * 0.030,
+                ),
+              ),
+            ],
           ),
         ),
         centerTitle: true,
@@ -443,12 +462,21 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
           Padding(
             padding: EdgeInsets.only(right: largeurEcran * 0.02),
             child: Center(
-              child: Text(
-                '$_seconds s',
-                style: TextStyle(
-                  color: _seconds <= 10 ? Colors.red : c.homeAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: largeurEcran * 0.040,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: _seconds <= 10 ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$_seconds s',
+                  style: TextStyle(
+                    color: _seconds <= 10
+                        ? c.authButtonDisabled
+                        : c.couleurSecondaireA,
+                    fontWeight: FontWeight.bold,
+                    fontSize: largeurEcran * 0.040,
+                  ),
                 ),
               ),
             ),
@@ -460,14 +488,17 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: badges.Badge(
-                    badgeStyle: const badges.BadgeStyle(
-                      badgeColor: Color.fromARGB(255, 153, 228, 255),
+                    badgeStyle: badges.BadgeStyle(
+                      badgeColor: c.couleurSecondaireA,
                     ),
                     badgeAnimation: const badges.BadgeAnimation.fade(),
                     position: badges.BadgePosition.topEnd(top: -12, end: -10),
                     badgeContent: Text(
                       "${state.tickets}",
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: c.homeTextPrimary,
+                      ),
                     ),
                     child: const Icon(
                       Icons.receipt_outlined,
@@ -488,7 +519,7 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
               ),
             )
           : Container(
-              color: const Color.fromARGB(69, 191, 217, 248),
+              color: c.homeBackground,
               child: Center(
                 child: SingleChildScrollView(
                   child: SizedBox(
@@ -502,11 +533,14 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
                       padding: const EdgeInsets.all(4.0),
                       child: Container(
                         decoration: BoxDecoration(
-                          border: Border.all(color: Config.colors.jauneBlanc),
+                          border: Border.all(
+                            color: c.couleurPrimaireC,
+                            width: 1.5,
+                          ),
                           borderRadius: const BorderRadius.all(
                             Radius.circular(50),
                           ),
-                          color: const Color.fromARGB(168, 191, 217, 248),
+                          color: c.interieurDuCar,
                         ),
                         child: Padding(
                           padding: const EdgeInsets.only(top: 8.0),
@@ -683,18 +717,22 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
         selector: (state) => state.tickets,
         builder: (context, ticketCount) {
           return badges.Badge(
-            badgeStyle: const badges.BadgeStyle(
-              badgeColor: Color.fromARGB(255, 182, 214, 251),
-              padding: EdgeInsets.all(6),
+            badgeStyle: badges.BadgeStyle(
+              badgeColor: c.couleurSecondaireA,
+              padding: const EdgeInsets.all(6),
             ),
             badgeAnimation: const badges.BadgeAnimation.fade(),
             position: badges.BadgePosition.topEnd(top: -10, end: -6),
             badgeContent: Text(
               '$ticketCount',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: c.homeTextPrimary,
+              ),
             ),
             child: FloatingActionButton(
-              backgroundColor: c.authAccent,
+              backgroundColor: c.authButtonDisabled,
               onPressed: () => _naviguerVersTickets(context, ticketCount),
               tooltip: 'Valider',
               child: Text(
@@ -760,8 +798,10 @@ class Places extends StatelessWidget {
                   child: Center(
                     child: Text(
                       numero.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: isSelected
+                            ? Config.colors.homeTextPrimary
+                            : Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -771,7 +811,7 @@ class Places extends StatelessWidget {
             Positioned(
               left: -3,
               child: Card(
-                color: const Color.fromARGB(255, 182, 214, 251),
+                color: _couleurAccoudoir,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -781,7 +821,7 @@ class Places extends StatelessWidget {
             Positioned(
               right: -3,
               child: Card(
-                color: const Color.fromARGB(255, 182, 214, 251),
+                color: _couleurAccoudoir,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -791,7 +831,7 @@ class Places extends StatelessWidget {
             Positioned(
               top: -4,
               child: Card(
-                color: const Color.fromARGB(255, 182, 214, 251),
+                color: _couleurAccoudoir,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -881,7 +921,7 @@ class PlacesReservees extends StatelessWidget {
           Positioned(
             left: -3,
             child: Card(
-              color: const Color.fromARGB(255, 182, 214, 251),
+              color: _couleurAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -891,7 +931,7 @@ class PlacesReservees extends StatelessWidget {
           Positioned(
             right: -3,
             child: Card(
-              color: const Color.fromARGB(255, 182, 214, 251),
+              color: _couleurAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -901,7 +941,7 @@ class PlacesReservees extends StatelessWidget {
           Positioned(
             top: -4,
             child: Card(
-              color: const Color.fromARGB(255, 182, 214, 251),
+              color: _couleurAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -928,7 +968,7 @@ class PlacesChauffeur extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Card(
-            color: Config.colors.vertB,
+            color: _couleurChauffeur,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -949,7 +989,7 @@ class PlacesChauffeur extends StatelessWidget {
           Positioned(
             left: -3,
             child: Card(
-              color: const Color.fromARGB(255, 182, 214, 251),
+              color: _couleurAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -959,7 +999,7 @@ class PlacesChauffeur extends StatelessWidget {
           Positioned(
             right: -3,
             child: Card(
-              color: const Color.fromARGB(255, 182, 214, 251),
+              color: _couleurAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -969,7 +1009,7 @@ class PlacesChauffeur extends StatelessWidget {
           Positioned(
             top: -4,
             child: Card(
-              color: const Color.fromARGB(255, 182, 214, 251),
+              color: _couleurAccoudoir,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),

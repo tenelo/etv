@@ -47,6 +47,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+    Config.styleAccueil.addListener(_surStyleAccueil);
     BlocProvider.of<BlocCompteur>(context).add(EventInitialise());
 
     // Source de vérité : le token/idUtilisateur Laravel (AuthService).
@@ -89,10 +90,39 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     } catch (_) {}
   }
 
+  void _ouvrirProfil() {
+    if (AuthService.estConnecte()) {
+      final u = AuthService.getUtilisateur()!;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              Profil(idUtilisateur: u.uid, userProfil: u.displayName ?? ''),
+        ),
+      );
+    } else {
+      AuthService.afficherSnackNonConnecte(context);
+    }
+  }
+
+  void _surStyleAccueil() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    Config.styleAccueil.removeListener(_surStyleAccueil);
     _tabController.dispose();
     super.dispose();
+  }
+
+  /// Premier prénom de l'utilisateur pour « BONJOUR, … » (sinon le nom).
+  String? _prenomAffiche() {
+    if (_currentUser == null) return null;
+    final p = _prenomsUtilisateur.trim();
+    if (p.isNotEmpty) return p.split(RegExp(r'\s+')).first;
+    final n = _nomUtilisateur.trim();
+    return n.isNotEmpty ? n : null;
   }
 
   String _initiales() {
@@ -121,13 +151,22 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, constraints) {
         return Scaffold(
-          backgroundColor: c.homeBackground,
-          appBar: _buildAppBar(context),
+          backgroundColor: _tabController.index == 0
+              ? (Config.accueilClair(context)
+                    ? c.rosePale
+                    : CouleursEcranSombre.fond)
+              : c.homeBackground,
+          // L'onglet Accueil (écran sombre / écran clair) porte son propre en-tete.
+          appBar: _tabController.index == 0 ? null : _buildAppBar(context),
           drawer: _buildDrawer(context),
           body: TabBarView(
             controller: _tabController,
             children: [
-              const Accueil(),
+              Accueil(
+                initiales: _currentUser != null ? _initiales() : null,
+                onProfil: _ouvrirProfil,
+                nom: _prenomAffiche(),
+              ),
               _currentUser != null
                   ? MesTickets(idUtilisateur: _currentUser!.uid)
                   : const Login(),
@@ -138,6 +177,9 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
             ],
           ),
           bottomNavigationBar: _buildBottomNav(context),
+          // Barre flottante (onglet Accueil, 2 thèmes) : l'écran défile
+          // sous la barre. Pour revenir en arrière : supprimer cette ligne.
+          extendBody: _tabController.index == 0,
         );
       },
     );
@@ -169,22 +211,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
         Padding(
           padding: const EdgeInsets.only(right: 14),
           child: GestureDetector(
-            onTap: () {
-              if (AuthService.estConnecte()) {
-                final u = AuthService.getUtilisateur()!;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => Profil(
-                      idUtilisateur: u.uid,
-                      userProfil: u.displayName ?? '',
-                    ),
-                  ),
-                );
-              } else {
-                AuthService.afficherSnackNonConnecte(context);
-              }
-            },
+            onTap: _ouvrirProfil,
             child: Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -227,99 +254,34 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     );
   }
 
-  // ── Bottom nav ────────────────────────────────────────────────────────────
+  // ── Bottom nav (écran sombre / écran clair) ───────────────────────────────────────────
   Widget _buildBottomNav(BuildContext context) {
-    final c = Config.colors;
-    final double fontSize = MediaQuery.of(context).size.width * 0.027;
-
-    return BottomAppBar(
-      color: c.homeCardBackground,
-      elevation: 0,
-      padding: EdgeInsets.zero,
-      height: 55,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: c.authButtonDisabled.withValues(alpha: 0.08),
-              width: 1,
-            ),
-          ),
-        ),
-        child: Center(
-          child: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.center,
-            controller: _tabController,
-            labelStyle: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
-            ),
-            unselectedLabelStyle: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w400,
-            ),
-            labelColor: c.homeTabSelected,
-            unselectedLabelColor: c.homeTabUnselected,
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicator: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: c.homeButtonPrimary, width: 2.5),
-              ),
-            ),
-            dividerColor: Colors.transparent,
-            tabs: [
-              Tab(
-                icon: Icon(
-                  _tabController.index == 0
-                      ? Icons.home_rounded
-                      : Icons.home_outlined,
-                  size: 22,
-                  color: _tabController.index == 0
-                      ? c.homeTabSelected
-                      : c.homeTabUnselected,
+    final clair = Config.accueilClair(context);
+    return Container(
+      // Bande transparente sur l'accueil (barre flottante, 2 thèmes).
+      color: clair || _tabController.index == 0
+          ? Colors.transparent
+          : CouleursEcranSombre.fond,
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+      child: SafeArea(
+        top: false,
+        child: clair
+            ? ValueListenableBuilder<bool>(
+                valueListenable: accueilVip,
+                builder: (context, vip, _) => NavigationEcranClair(
+                  indexActif: _tabController.index,
+                  vip: vip,
+                  onTap: (i) => _tabController.animateTo(i),
                 ),
-                text: 'Accueil',
-              ),
-              Tab(
-                icon: Icon(
-                  _tabController.index == 1
-                      ? Icons.receipt_rounded
-                      : Icons.receipt_outlined,
-                  size: 22,
-                  color: _tabController.index == 1
-                      ? c.homeTabSelected
-                      : c.homeTabUnselected,
+              )
+            : ValueListenableBuilder<bool>(
+                valueListenable: accueilVip,
+                builder: (context, vip, _) => NavigationEcranSombre(
+                  indexActif: _tabController.index,
+                  vip: vip,
+                  onTap: (i) => _tabController.animateTo(i),
                 ),
-                text: 'Tickets',
               ),
-              Tab(
-                icon: Icon(
-                  _tabController.index == 2
-                      ? Icons.history_rounded
-                      : Icons.history_outlined,
-                  size: 22,
-                  color: _tabController.index == 2
-                      ? c.homeTabSelected
-                      : c.homeTabUnselected,
-                ),
-                text: 'Historique',
-              ),
-              Tab(
-                icon: Icon(
-                  _tabController.index == 3
-                      ? Icons.info_rounded
-                      : Icons.info_outlined,
-                  size: 22,
-                  color: _tabController.index == 3
-                      ? c.homeTabSelected
-                      : c.homeTabUnselected,
-                ),
-                text: 'Infos',
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -327,51 +289,90 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   // ── Drawer ────────────────────────────────────────────────────────────────
   Widget _buildDrawer(BuildContext context) {
     final c = Config.colors;
+    // Thème clair : drawer blanc, textes foncés, touches bordeaux.
+    // Thème sombre : fond presque noir (comme l'accueil), touches or.
+    final clair = Config.accueilClair(context);
+    final accentLogo = clair ? c.rougeBordeau2B : CouleursEcranSombre.or;
+    final separateur = clair
+        ? Colors.black.withValues(alpha: 0.08)
+        : Colors.white.withValues(alpha: 0.08);
     return Drawer(
-      backgroundColor: c.authButtonDisabled,
+      backgroundColor: clair ? Colors.white : CouleursEcranSombre.fond,
       child: Column(
         children: [
           Expanded(
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                DrawerHeader(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [c.homeHeaderTop, c.homeHeaderBottom],
+                // Supprime la ligne blanche que DrawerHeader ajoute
+                // automatiquement en bas (on garde notre ligne discrète).
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    dividerTheme: const DividerThemeData(
+                      color: Colors.transparent,
                     ),
                   ),
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 90,
-                          height: 90,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: c.homeAccent, width: 1.5),
-                            color: Colors.white.withValues(alpha: 0.1),
+                  child: DrawerHeader(
+                    decoration: clair
+                        ? BoxDecoration(
+                            color: c.rosePale,
+                            border: Border(
+                              bottom: BorderSide(color: separateur),
+                            ),
+                          )
+                        : BoxDecoration(
+                            // Lueur bordeaux discrète, comme en haut de l'accueil.
+                            gradient: RadialGradient(
+                              center: Alignment.topCenter,
+                              radius: 1.2,
+                              colors: [
+                                CouleursEcranSombre.rouge.withValues(
+                                  alpha: 0.35,
+                                ),
+                                CouleursEcranSombre.fond,
+                              ],
+                            ),
+                            border: Border(
+                              bottom: BorderSide(color: separateur),
+                            ),
                           ),
-                          child: Center(
-                            child: Text(
-                              'ETV',
-                              style: TextStyle(
-                                color: c.homeAccent,
-                                fontSize: 18,
-                                fontFamily: 'Lobster',
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 90,
+                            height: 90,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: accentLogo, width: 1.5),
+                              color: clair
+                                  ? Colors.white
+                                  : CouleursEcranSombre.surfaceBouton,
+                            ),
+                            child: Center(
+                              child: Text(
+                                'ETV',
+                                style: TextStyle(
+                                  color: accentLogo,
+                                  fontSize: 18,
+                                  fontFamily: 'Lobster',
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Mieux Vous Servir Transport',
-                          style: TextStyle(color: c.homeAccent, fontSize: 11),
-                        ),
-                      ],
+                          const SizedBox(height: 10),
+                          Text(
+                            'ESIF Transport Voyage',
+                            style: TextStyle(
+                              color: clair
+                                  ? CouleursEcranClair.or
+                                  : CouleursEcranSombre.or,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -438,10 +439,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                   },
                 ),
                 _buildThemeSelector(context),
-                Divider(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  thickness: 1,
-                ),
+                Divider(color: separateur, thickness: 1),
                 _buildDrawerItem(
                   icon: _currentUser != null
                       ? Icons.power_settings_new
@@ -461,7 +459,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
               ],
             ),
           ),
-          Divider(color: Colors.white.withValues(alpha: 0.15), thickness: 1),
+          Divider(color: separateur, thickness: 1),
           _buildDrawerItem(
             icon: Icons.info_outlined,
             label: 'À propos du développeur',
@@ -473,18 +471,20 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     );
   }
 
+  // Thème : Sombre / Clair (défaut) / Auto (suit le téléphone).
   Widget _buildThemeSelector(BuildContext context) {
-    final themes = [
-      {
-        'mode': AppThemeMode.etvRed,
-        'label': 'ETV Rouge',
-        'color': const Color(0xFFb80916),
-      },
-      {
-        'mode': AppThemeMode.etvYellow,
-        'label': 'ETV Jaune',
-        'color': const Color(0xFFF2A900),
-      },
+    final clair = Config.accueilClair(context);
+    final couleurs = Config.colors;
+    // Couleurs des pastilles selon le thème.
+    final texteInactif = clair
+        ? CouleursEcranClair.texte
+        : CouleursEcranSombre.texteDoux;
+    final fondActif = clair ? couleurs.rougeBordeau2B : CouleursEcranSombre.or;
+    final texteActif = clair ? Colors.white : CouleursEcranSombre.texteSurOr;
+    const choix = [
+      (StyleAccueil.sombre, 'Sombre', Icons.dark_mode_outlined),
+      (StyleAccueil.clair, 'Clair', Icons.light_mode_outlined),
+      (StyleAccueil.auto, 'Auto', Icons.brightness_auto_outlined),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -494,7 +494,9 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
           Text(
             'Thème',
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.5),
+              color: clair
+                  ? CouleursEcranClair.texteDoux
+                  : Colors.white.withValues(alpha: 0.5),
               fontSize: 12,
             ),
           ),
@@ -502,13 +504,11 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: themes.map((t) {
-              final bool isActive = Config.activeTheme == t['mode'];
+            children: choix.map((c) {
+              final actif = Config.styleAccueil.value == c.$1;
               return GestureDetector(
                 onTap: () {
-                  final mode = t['mode'] as AppThemeMode;
-                  setState(() => Config.activeTheme = mode);
-                  Config.sauvegarderTheme(mode);
+                  Config.sauvegarderStyleAccueil(c.$1);
                   Navigator.pop(context);
                 },
                 child: Container(
@@ -517,36 +517,35 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: isActive
-                        ? (t['color'] as Color)
-                        : Colors.white.withValues(alpha: 0.08),
+                    color: actif
+                        ? fondActif
+                        : (clair
+                              ? Colors.transparent
+                              : Colors.white.withValues(alpha: 0.04)),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isActive
-                          ? (t['color'] as Color)
-                          : Colors.white.withValues(alpha: 0.2),
-                      width: 1,
+                      color: actif
+                          ? fondActif
+                          : (clair
+                                ? Colors.black.withValues(alpha: 0.15)
+                                : Colors.white.withValues(alpha: 0.12)),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: t['color'] as Color,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1),
-                        ),
+                      Icon(
+                        c.$3,
+                        size: 14,
+                        color: actif ? texteActif : texteInactif,
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        t['label'] as String,
+                        c.$2,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: actif ? texteActif : texteInactif,
                           fontSize: 11,
-                          fontWeight: isActive
+                          fontWeight: actif
                               ? FontWeight.bold
                               : FontWeight.normal,
                         ),
@@ -568,14 +567,31 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     required VoidCallback onTap,
     bool isDestructive = false,
   }) {
-    final color = isDestructive
-        ? Colors.redAccent
-        : Colors.white.withValues(alpha: 0.85);
+    final clair = Config.accueilClair(context);
+    final c = Config.colors;
+    // Thème clair : icônes bordeaux, libellés foncés.
+    final Color couleurIcone;
+    final Color couleurTexte;
+    if (isDestructive) {
+      couleurIcone = clair ? c.rougeVif : CouleursEcranSombre.rougeClair;
+      couleurTexte = couleurIcone;
+    } else if (clair) {
+      couleurIcone = c.rougeBordeau2B;
+      couleurTexte = CouleursEcranClair.texte;
+    } else {
+      // Thème sombre : icônes rose (comme DÉPART / DESTINATION), libellés clairs.
+      couleurIcone = c.rougeRose;
+      couleurTexte = CouleursEcranSombre.texteDoux;
+    }
     return ListTile(
-      leading: Icon(icon, color: color, size: 22),
+      leading: Icon(icon, color: couleurIcone, size: 22),
       title: Text(
         label,
-        style: TextStyle(color: color, fontFamily: 'Lobster', fontSize: 15),
+        style: TextStyle(
+          color: couleurTexte,
+          fontFamily: 'Lobster',
+          fontSize: 15,
+        ),
       ),
       onTap: onTap,
     );

@@ -79,7 +79,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         navigatorKey: navigatorKeyClient,
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: c.bleuFonce),
+          colorScheme: ColorScheme.fromSeed(seedColor: c.rougeBordeau),
           useMaterial3: true,
         ),
         localizationsDelegates: const [
@@ -130,45 +130,72 @@ class MonSplashScreen extends StatefulWidget {
   State<MonSplashScreen> createState() => _MonSplashScreenState();
 }
 
-class _MonSplashScreenState extends State<MonSplashScreen> {
+class _MonSplashScreenState extends State<MonSplashScreen>
+    with TickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _fontSizeAnimation;
+
   @override
   void initState() {
     super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..forward();
+    _fontSizeAnimation = Tween<double>(
+      begin: 20.0,
+      end: 60.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
     _navigateBasedOnTermsAcceptance();
   }
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   Future<void> _navigateBasedOnTermsAcceptance() async {
-    await Future.delayed(const Duration(milliseconds: 1800));
-    _checkTermsAcceptance(context);
+    await Future.delayed(const Duration(seconds: 2));
+    if (mounted) _checkTermsAcceptance(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = Config.colors;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmallScreen = screenWidth < 360;
+    final logoFontSize = (screenWidth * 0.13).clamp(32.0, 60.0);
+
     return Scaffold(
+      backgroundColor: c.ecranDeChargement,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 120.0,
-              height: 120.0,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: c.bleuFonce2, width: 2.10),
-              ),
-              child: Center(
-                child: Text(
+            AnimatedBuilder(
+              animation: _fontSizeAnimation,
+              builder: (context, child) {
+                return Text(
                   'ETV',
                   style: TextStyle(
-                    color: c.bleuFonce2,
-                    fontSize: 24,
-                    fontFamily: 'Lobster',
+                    wordSpacing: isSmallScreen ? 8.0 : 15.0,
+                    letterSpacing: isSmallScreen ? 2.5 : 5.0,
+                    fontSize: isSmallScreen
+                        ? logoFontSize * 0.9
+                        : _fontSizeAnimation.value,
+                    fontFamily: 'Playfair Display',
+                    color: c.couleurSecondaireA,
                   ),
-                ),
-              ),
+                );
+              },
             ),
-            const SizedBox(height: 30),
-            SpinKitThreeBounce(color: c.bleuFonce2),
+            SizedBox(height: isSmallScreen ? 24 : 40),
+            SpinKitSpinningLines(
+              itemCount: 5,
+              lineWidth: 4,
+              color: c.couleurSecondaireA,
+            ),
           ],
         ),
       ),

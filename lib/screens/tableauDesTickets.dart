@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/screens/detailsTickets.dart';
@@ -348,21 +349,32 @@ class TicketDataSource extends DataTableSource {
     DateTime date = parseDate(ticket['date'].toString());
     String formattedDate = DateFormat('dd MMM yyyy', 'fr_FR').format(date);
 
+    final c = Config.colors;
+    // VIP = or ETV (fond or pâle, texte foncé lisible + icône VIP).
     final TextStyle style = TextStyle(
       fontSize: 13,
-      color: isVip ? const Color(0xFFB8860B) : null,
+      color: isVip ? c.homeTextPrimary : null,
       fontWeight: isVip ? FontWeight.bold : FontWeight.normal,
     );
 
     return DataRow.byIndex(
       index: index,
       color: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (isVip) return const Color(0xFFFFFDE7);
-        return index.isEven ? Colors.white : const Color(0xFFF8FBFF);
+        if (isVip) return c.couleurTertiaire.withValues(alpha: 0.55);
+        return index.isEven ? Colors.white : c.homeBackground;
       }),
       cells: [
         DataCell(
-          Text(formattedDate, style: style),
+          isVip
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(kIconeVip, size: 14, color: c.couleurSecondaireB),
+                    const SizedBox(width: 4),
+                    Text(formattedDate, style: style),
+                  ],
+                )
+              : Text(formattedDate, style: style),
           onTap: () => _onTapRow(ticket, id, typeVoyage),
         ),
         DataCell(

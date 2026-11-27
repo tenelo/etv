@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/main.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
@@ -273,10 +274,11 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
   }) {
     final c = Config.colors;
     final bool isDatePassed = _isTicketDatePassed(ticket['date']);
-    final Color vertVip = isDatePassed
-        ? Color.fromARGB(255, 168, 241, 211)
-        : const Color(0xFF00D87E);
-    final Color couleurBadgeVip = isDatePassed ? Colors.grey[400]! : vertVip;
+    // VIP = or ETV ; ticket passé = or pâli.
+    final Color orVip = isDatePassed
+        ? c.couleurTertiaire
+        : c.couleurSecondaireA;
+    final Color couleurBadgeVip = isDatePassed ? Colors.grey[400]! : orVip;
 
     final Color cardBg = isDatePassed
         ? Colors.grey[300]!
@@ -284,7 +286,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
     final Color accentColor = isDatePassed
         ? Colors.grey[400]!
         : (isActif
-              ? c.homeButtonPrimary
+              ? c.rougeBordeau2B
               : c.homeTextPrimary.withValues(alpha: 0.4));
     final Color textColor = isVip
         ? (isDatePassed ? Colors.grey[400]! : c.homeTextPrimary)
@@ -324,7 +326,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
       flexLefSize: 72,
       flexMaskSize: 6,
       flexRightSize: 22,
-      colorShadow: isVip ? vertVip : accentColor,
+      colorShadow: isVip ? orVip : accentColor,
       shadowSize: 3,
       tapHandler: ouvrirDetails,
       leftChild: Padding(
@@ -338,31 +340,41 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
           children: [
             Row(
               children: [
-                Text(
-                  ticket['depart'],
-                  style: TextStyle(
-                    color: accentColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: screenWidth * 0.036,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    color: accentColor,
-                    size: 14,
-                  ),
-                ),
+                // Trajet : réduit la taille si nécessaire au lieu de couper
+                // le nom de ville par des points de suspension.
                 Flexible(
-                  child: Text(
-                    ticket['destination'],
-                    style: TextStyle(
-                      color: accentColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: screenWidth * 0.036,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          ticket['depart'],
+                          style: TextStyle(
+                            color: accentColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: screenWidth * 0.036,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          child: Icon(
+                            Icons.arrow_forward_rounded,
+                            color: accentColor,
+                            size: 14,
+                          ),
+                        ),
+                        Text(
+                          ticket['destination'],
+                          style: TextStyle(
+                            color: accentColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: screenWidth * 0.036,
+                          ),
+                        ),
+                      ],
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (isVip) ...[
@@ -376,13 +388,20 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                       color: couleurBadgeVip,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Text(
-                      '★ VIP',
-                      style: TextStyle(
-                        color: Color(0xFF050E08),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(kIconeVip, size: 10, color: c.homeTextPrimary),
+                        const SizedBox(width: 2),
+                        Text(
+                          'VIP',
+                          style: TextStyle(
+                            color: c.homeTextPrimary,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 9,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -464,7 +483,7 @@ class _MesTicketsState extends State<MesTickets> with RouteAware {
                 color: accentColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isVip ? vertVip : accentColor,
+                  color: isVip ? orVip : accentColor,
                   width: 0.8,
                 ),
               ),

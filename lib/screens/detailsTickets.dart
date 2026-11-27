@@ -6,6 +6,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/qrcode/creationQrCode.dart';
@@ -200,7 +201,9 @@ class _DetailsTicketsState extends State<DetailsTickets> {
                           borderRadius: pw.BorderRadius.circular(10),
                           border: pw.Border.all(
                             width: 1,
-                            color: PdfColors.green,
+                            color: PdfColor.fromInt(
+                              Config.colors.rougeVif.toARGB32(),
+                            ),
                           ),
                         ),
                         child: pw.Padding(
@@ -209,11 +212,13 @@ class _DetailsTicketsState extends State<DetailsTickets> {
                             vertical: 4,
                           ),
                           child: pw.Text(
-                            'Mieux Vous Servir Transport',
+                            'ESIF Transport Voyage',
                             textAlign: pw.TextAlign.center,
                             style: pw.TextStyle(
                               fontSize: 20,
-                              color: PdfColors.green,
+                              color: PdfColor.fromInt(
+                                Config.colors.rougeVif.toARGB32(),
+                              ),
                               fontWeight: pw.FontWeight.bold,
                             ),
                           ),
@@ -224,7 +229,9 @@ class _DetailsTicketsState extends State<DetailsTickets> {
                         style: pw.TextStyle(
                           fontSize: 24,
                           fontWeight: pw.FontWeight.bold,
-                          color: PdfColors.indigo,
+                          color: PdfColor.fromInt(
+                            Config.colors.rougeVif.toARGB32(),
+                          ),
                         ),
                       ),
                     ],
@@ -246,7 +253,9 @@ class _DetailsTicketsState extends State<DetailsTickets> {
                       style: pw.TextStyle(
                         fontSize: 22,
                         fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.indigo,
+                        color: PdfColor.fromInt(
+                          Config.colors.rougeBordeau2B.toARGB32(),
+                        ),
                       ),
                     ),
                   ),
@@ -471,7 +480,7 @@ class _DetailsTicketsState extends State<DetailsTickets> {
     // ignore: use_build_context_synchronously
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: Colors.blue,
+        backgroundColor: Config.colors.authButtonDisabled,
         content: Text(
           'PDF créé avec succès : $cheminFichier',
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -503,14 +512,14 @@ class _DetailsTicketsState extends State<DetailsTickets> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Config.colors.authDialogBackground,
+      backgroundColor: Config.colors.authButtonDisabled,
       appBar: AppBar(
         toolbarHeight: MediaQuery.of(context).size.height * 0.06,
         title: const Text(
           'Details du ticket',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Config.colors.authDialogBackground,
+        backgroundColor: Config.colors.authButtonDisabled,
         centerTitle: true,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -552,10 +561,10 @@ class _DetailsTicketsState extends State<DetailsTickets> {
       ),
       floatingActionButton: ElevatedButton(
         onPressed: () => genererPDF(context),
-        child: const Text(
+        child: Text(
           'Imprimer',
           style: TextStyle(
-            color: Color.fromARGB(255, 10, 127, 229),
+            color: Config.colors.authButtonDisabled,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -568,8 +577,8 @@ class _DetailsTicketsState extends State<DetailsTickets> {
 // StatelessWidget — reçoit etatScann dynamique depuis DetailsTickets
 // Quand etatScann change → buildQrCode reçoit la nouvelle valeur
 // → CreationQrCode change automatiquement les couleurs :
-//   'scanné'    → bleuA + bleuB
-//   'nonScanné' → vertA + vertB
+//   'scanné'    → homeTextPrimary (brun foncé ETV)
+//   'nonScanné' → authButtonDisabled (rouge ETV)
 class TicketData extends StatelessWidget {
   const TicketData({
     super.key,
@@ -605,6 +614,7 @@ class TicketData extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double w = MediaQuery.of(context).size.width;
+    final c = Config.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -617,17 +627,15 @@ class TicketData extends StatelessWidget {
                 height: 25.0,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30.0),
-                  border: Border.all(width: 1.0, color: Colors.green),
+                  // cadre rouge ETV autour du texte "ESIF Transport Voyage"
+                  border: Border.all(width: 1.0, color: c.rougeVif),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(2.0),
                   child: Center(
                     child: Text(
-                      ' Mieux Vous Servir Transport ',
-                      style: TextStyle(
-                        color: Colors.green,
-                        fontSize: w * 0.027,
-                      ),
+                      ' ESIF Transport Voyage ',
+                      style: TextStyle(color: c.rougeVif, fontSize: w * 0.027),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -645,7 +653,7 @@ class TicketData extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFD700),
+                      color: c.couleurSecondaireA,
                       borderRadius: BorderRadius.circular(10),
                       boxShadow: const [
                         BoxShadow(
@@ -655,13 +663,24 @@ class TicketData extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: Text(
-                      '★ VIP',
-                      style: TextStyle(
-                        color: Colors.black87,
-                        fontWeight: FontWeight.bold,
-                        fontSize: w * 0.023,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          kIconeVip,
+                          size: w * 0.028,
+                          color: c.homeTextPrimary,
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          'VIP',
+                          style: TextStyle(
+                            color: c.homeTextPrimary,
+                            fontWeight: FontWeight.bold,
+                            fontSize: w * 0.023,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -669,7 +688,7 @@ class TicketData extends StatelessWidget {
                 Text(
                   'ETV',
                   style: TextStyle(
-                    color: Color.fromARGB(255, 10, 127, 229),
+                    color: c.rougeVif,
                     fontSize: w * 0.051,
                     fontWeight: FontWeight.bold,
                   ),
@@ -693,7 +712,7 @@ class TicketData extends StatelessWidget {
             child: Text(
               '$depart -> $destination',
               style: TextStyle(
-                color: Color.fromARGB(255, 9, 15, 123),
+                color: c.rougeBordeau2B,
                 fontSize: w * 0.046,
                 fontWeight: FontWeight.bold,
               ),
@@ -821,8 +840,8 @@ class TicketData extends StatelessWidget {
         const SizedBox(height: 5),
         // ── QR Code ────────────────────────────────────────────────────────
         // etatScann est dynamique → reçu depuis DetailsTickets via Socket.IO
-        // 'nonScanné' → couleurs vertes
-        // 'scanné'    → couleurs bleues (changement instantané)
+        // 'nonScanné' → rouge ETV
+        // 'scanné'    → brun foncé ETV (changement instantané)
         Center(
           child: Padding(
             padding: const EdgeInsets.only(top: 1.0),
