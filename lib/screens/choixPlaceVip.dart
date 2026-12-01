@@ -242,8 +242,9 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
     socket.on('place_prise', (data) {
       if (!mounted) return;
       final int place = data['numeroDePlace'];
-      if (_selectedSeats.contains(place) || _loadingSeats.contains(place))
+      if (_selectedSeats.contains(place) || _loadingSeats.contains(place)) {
         return;
+      }
       setState(() => _occupiedSeats.add(place));
     });
 
