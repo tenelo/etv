@@ -8,6 +8,7 @@ import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/services/api_client.dart';
+import 'package:etv/services/compte_a_rebours.dart';
 
 class Reservation extends StatefulWidget {
   const Reservation({
@@ -336,7 +337,12 @@ class _ReservationState extends State<Reservation> {
   }
 
   Future<void> _confirmerReservation() async {
-    if (_isLoading) return;
+    if (_isLoading || !mounted) return;
+    // Temps écoulé : ne rien envoyer, les places ne sont plus réservées.
+    if (CompteARebours.instance.estEcoule) {
+      CompteARebours.instance.expirer();
+      return;
+    }
     setState(() => _isLoading = true);
 
     try {
@@ -366,10 +372,28 @@ class _ReservationState extends State<Reservation> {
         timeout: const Duration(seconds: 10),
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+      // Le backend précise la cause d'un refus dans data['code'].
+      Map<String, dynamic>? data;
+      try {
+        final brut = json.decode(response.body);
+        if (brut is Map<String, dynamic>) data = brut;
+      } catch (_) {}
+      final String? code = data?['code']?.toString();
 
+      if (code == 'places_expirees') {
+        // Le serveur a déjà libéré les places : même traitement qu'à zéro.
+        CompteARebours.instance.expirer();
+        return;
+      }
+      if (code == 'places_vendues') {
+        if (mounted) _afficherPlacesVendues();
+        return;
+      }
+
+      if (response.statusCode == 200 && data != null) {
         if (data['success'] == true) {
+          // Réservation enregistrée : le compte à rebours s'arrête.
+          CompteARebours.instance.arreter();
           listeDeVerification.clear();
 
           if (mounted) {
@@ -423,6 +447,21 @@ class _ReservationState extends State<Reservation> {
     );
   }
 
+  void _afficherPlacesVendues() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: Colors.redAccent,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: const Text(
+          "Une ou plusieurs places viennent d'être vendues. "
+          "Merci de choisir d'autres places.",
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
   void _afficherErreur() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -469,6 +508,13 @@ class _ReservationState extends State<Reservation> {
               pinned: true,
               backgroundColor: headerBot,
               iconTheme: IconThemeData(color: c.homeAccent),
+              // Temps restant du compte à rebours démarré au choix des places.
+              actions: [
+                TempsRestant(
+                  couleur: c.couleurSecondaireA,
+                  couleurUrgente: Colors.red,
+                ),
+              ],
               flexibleSpace: FlexibleSpaceBar(
                 background: Container(
                   decoration: BoxDecoration(color: headerTop),

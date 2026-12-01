@@ -4,6 +4,7 @@ import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/screens/reservation.dart';
+import 'package:etv/services/compte_a_rebours.dart';
 import 'package:ticket_material/ticket_material.dart';
 
 class Tickets extends StatefulWidget {
@@ -89,6 +90,13 @@ class _TicketsState extends State<Tickets> {
           ),
           iconTheme: IconThemeData(color: c.homeAccent),
           backgroundColor: c.authButtonDisabled,
+          // Temps restant du compte à rebours démarré au choix des places.
+          actions: [
+            TempsRestant(
+              couleur: c.couleurSecondaireA,
+              couleurUrgente: Colors.red,
+            ),
+          ],
         ),
         body: SafeArea(
           child: Padding(

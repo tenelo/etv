@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:etv/mes_services/mesFonctions.dart';
+import 'package:etv/services/compte_a_rebours.dart';
 import 'package:etv/screens/choixPlace.dart';
 import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
 import 'package:badges/badges.dart' as badges;
@@ -82,8 +83,9 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
       ? widget.documentId!
       : '${widget.depart}-${widget.destination}_${widget.idDate}_${widget.heure}_h';
 
-  int _seconds = 150;
-  late Timer _timer;
+  // Durée du compte à rebours de sélection. Le compte à rebours lui-même
+  // est partagé avec Tickets et le récapitulatif (CompteARebours).
+  static const int _dureeSelection = 150;
   bool _isLoading = true;
   late io.Socket socket;
 
@@ -97,7 +99,10 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
   void initState() {
     super.initState();
     _chargerPlacesEtConnecterSocket();
-    startCountdown();
+    // Après la première image : la route de cet écran est alors connue.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _demarrerCompteARebours();
+    });
   }
 
   @override
@@ -126,13 +131,15 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
     socket.offAny();
     socket.disconnect();
     socket.dispose();
-    _timer.cancel();
+    // Fermeture normale de l'écran : arrête le compte à rebours partagé
+    // (sans effet si c'est l'expiration qui ferme l'écran).
+    CompteARebours.instance.arreterPour(this);
     super.dispose();
   }
 
-  // Appelé uniquement quand le timer atteint zéro (expiration de session)
+  // Appelé uniquement à l'expiration du compte à rebours partagé
+  // (CompteARebours.expirer), quel que soit l'écran affiché.
   void stopCountdown() {
-    _timer.cancel();
     if (_selectedSeats.isNotEmpty && socket.connected) {
       socket.emit('liberer_places', {
         'depart': widget.depart,
@@ -153,21 +160,16 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
     socket.disconnect();
   }
 
-  void startCountdown() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      setState(() {
-        if (_seconds > 0) {
-          _seconds--;
-        } else {
-          stopCountdown();
-          Navigator.pop(context);
-        }
-      });
-    });
+  void _demarrerCompteARebours() {
+    final route = ModalRoute.of(context);
+    if (route == null) return;
+    CompteARebours.instance.demarrer(
+      secondes: _dureeSelection,
+      proprietaire: this,
+      navigateur: Navigator.of(context),
+      routeChoix: route,
+      surExpiration: stopCountdown,
+    );
   }
 
   Future<void> _chargerPlacesEtConnecterSocket() async {
@@ -373,6 +375,8 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
 
   void _naviguerVersTickets(BuildContext context, CompteurState state) {
     if (_selectedSeats.isNotEmpty) {
+      // Il doit rester au moins 60 s pour Tickets et le récapitulatif.
+      CompteARebours.instance.garantirAuMoins(60);
       // Le socket reste connecté pendant la navigation
       Navigator.push(
         context,
@@ -501,25 +505,30 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
           ),
         ),
         actions: [
-          Padding(
-            padding: EdgeInsets.only(right: screenWidth * 0.02),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: _seconds <= 10 ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '$_seconds s',
-                  style: TextStyle(
-                    color: _seconds <= 10 ? c.authButtonDisabled : _vipOr,
-                    fontWeight: FontWeight.bold,
-                    fontSize: screenWidth * 0.040,
+          // Temps restant du compte à rebours partagé.
+          ValueListenableBuilder<int>(
+            valueListenable: CompteARebours.instance.secondesRestantes,
+            builder: (context, secondes, _) =>
+              Padding(
+                padding: EdgeInsets.only(right: screenWidth * 0.02),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: secondes <= 10 ? Colors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$secondes s',
+                      style: TextStyle(
+                        color: secondes <= 10 ? c.authButtonDisabled : _vipOr,
+                        fontWeight: FontWeight.bold,
+                        fontSize: screenWidth * 0.040,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
           ),
           BlocBuilder<BlocCompteur, CompteurState>(
             builder: (context, state) {
