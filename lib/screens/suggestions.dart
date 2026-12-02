@@ -408,7 +408,7 @@ class _SuggestionsState extends State<Suggestions>
       body: _loadingProfil
           ? Center(child: CircularProgressIndicator(color: c.homeButtonPrimary))
           : NestedScrollView(
-              headerSliverBuilder: (_, __) => [
+              headerSliverBuilder: (_, _) => [
                 SliverAppBar(
                   expandedHeight: 160,
                   pinned: true,
@@ -748,7 +748,7 @@ class _SuggestionsState extends State<Suggestions>
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         itemCount: _suggestions.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, i) => _buildCarteHistorique(c, _suggestions[i]),
       ),
     );

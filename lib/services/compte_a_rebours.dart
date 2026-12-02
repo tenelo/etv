@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:etv/config/config.dart';
 
 /// Compte à rebours unique du parcours de réservation :
 /// choix des places → Tickets → récapitulatif (Reservation).
@@ -116,22 +117,7 @@ class CompteARebours {
 
       // 3. Prévenir l'utilisateur.
       if (navigateur.mounted) {
-        await showDialog<void>(
-          context: navigateur.context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Temps écoulé'),
-            content: const Text(
-              'Vos places ont été libérées, veuillez recommencer votre '
-              'sélection.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
+        await afficherDialogueTempsEcoule(navigateur.context);
       }
     }
     _enExpiration = false;
@@ -200,4 +186,78 @@ class TempsRestant extends StatelessWidget {
       },
     );
   }
+}
+
+/// Dialogue affiché après l'expiration, une fois le parcours refermé
+/// (même design que MVST, couleurs ETV).
+Future<void> afficherDialogueTempsEcoule(BuildContext context) {
+  final c = Config.colors;
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black54,
+    builder: (ctx) => Dialog(
+      backgroundColor: c.homeCardBackground,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 32),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: c.couleurSecondaireA.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.timer_off_outlined,
+                color: c.couleurSecondaireA,
+                size: 32,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Temps écoulé',
+              style: TextStyle(
+                color: c.homeTextPrimary,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Vos places ont été libérées.\nVeuillez recommencer votre sélection.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.homeTextPrimary.withValues(alpha: 0.7),
+                fontSize: 14,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.homeButtonPrimary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Choisir à nouveau',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

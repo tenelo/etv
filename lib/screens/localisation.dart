@@ -6,7 +6,7 @@ import 'package:etv/config/config.dart';
 import 'package:etv/services/api_client.dart';
 
 class LocalisationsDesGars extends StatefulWidget {
-  LocalisationsDesGars({super.key});
+  const LocalisationsDesGars({super.key});
 
   @override
   State<LocalisationsDesGars> createState() => _LocalisationsDesGarsState();

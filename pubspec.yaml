@@ -58,6 +58,8 @@ dependencies:
   package_info_plus: ^10.2.1
   url_launcher: ^6.3.2
   socket_io_client_new: ^1.0.3
+  material_ui: any
+  cupertino_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

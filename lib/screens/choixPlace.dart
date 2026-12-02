@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/services/compte_a_rebours.dart';
 import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
-import 'package:badges/badges.dart' as badges;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:etv/bloc/bloc.dart';
@@ -15,6 +14,7 @@ import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/auth_service.dart';
 import 'package:etv/models/models.dart';
 import 'package:etv/screens/listeTicketAvantpaiement.dart';
+import 'package:etv/screens/places_commun.dart';
 import 'package:etv/services/api_client.dart';
 import 'package:etv/services/token_storage.dart';
 
@@ -431,95 +431,18 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
   Widget build(BuildContext context) {
     final c = Config.colors;
     final largeurEcran = MediaQuery.of(context).size.width;
-    final hauteurEcran = MediaQuery.of(context).size.height;
     return Scaffold(
       backgroundColor: c.homeBackground,
       appBar: AppBar(
-        toolbarHeight: hauteurEcran * 0.07,
+        toolbarHeight: 52,
         iconTheme: IconThemeData(color: c.homeAccent),
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                "${widget.depart} → ${widget.destination}",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: largeurEcran * 0.040,
-                ),
-              ),
-              Text(
-                "${widget.date} • ${formaterHeure(widget.heure)} h",
-                style: TextStyle(
-                  color: c.couleurTertiaire,
-                  fontWeight: FontWeight.w500,
-                  fontSize: largeurEcran * 0.030,
-                ),
-              ),
-            ],
-          ),
+        title: EnTeteTrajet(
+          trajet: '${widget.depart} → ${widget.destination}',
+          detail: '${formaterHeure(widget.heure)} h · Standard',
         ),
         centerTitle: true,
         backgroundColor: c.authButtonDisabled,
-        actions: [
-          // Temps restant du compte à rebours partagé.
-          ValueListenableBuilder<int>(
-            valueListenable: CompteARebours.instance.secondesRestantes,
-            builder: (context, secondes, _) =>
-              Padding(
-                padding: EdgeInsets.only(right: largeurEcran * 0.02),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: secondes <= 10 ? Colors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '$secondes s',
-                      style: TextStyle(
-                        color: secondes <= 10
-                            ? c.authButtonDisabled
-                            : c.couleurSecondaireA,
-                        fontWeight: FontWeight.bold,
-                        fontSize: largeurEcran * 0.040,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ),
-          BlocBuilder<BlocCompteur, CompteurState>(
-            builder: (context, state) {
-              return GestureDetector(
-                onTap: () => _naviguerVersTickets(context, state.tickets),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: badges.Badge(
-                    badgeStyle: badges.BadgeStyle(
-                      badgeColor: c.couleurSecondaireA,
-                    ),
-                    badgeAnimation: const badges.BadgeAnimation.fade(),
-                    position: badges.BadgePosition.topEnd(top: -12, end: -10),
-                    badgeContent: Text(
-                      "${state.tickets}",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: c.homeTextPrimary,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.receipt_outlined,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
+        actions: const [PiluleTemps()],
       ),
       body: _isLoading
           ? Center(
@@ -531,324 +454,329 @@ class _ChoixPlacesState extends State<ChoixPlaces> {
           : Container(
               color: c.homeBackground,
               child: Center(
-                child: SingleChildScrollView(
-                  child: SizedBox(
-                    width: petitEcran
-                        ? largeurEcran * 0.82
-                        : largeurEcran * 0.76,
-                    child: Padding(
-                      padding: const EdgeInsets.all(4.0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: c.couleurPrimaireC,
-                            width: 1.5,
-                          ),
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(50),
-                          ),
-                          color: c.interieurDuCar,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
-                          child: Column(
-                            children: [
-                              // Rangée du fond aussi large que le bloc
-                              // 2 places + 3 places : 59 s'aligne sur la
-                              // colonne de gauche, 63 sur celle de droite.
-                              IntrinsicWidth(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        _place(59),
-                                        _place(60),
-                                        _place(61),
-                                        _place(62),
-                                        _place(63),
-                                      ],
-                                    ),
-                                    IntrinsicHeight(
-                                      child: Row(
+                child: Column(
+                  children: [
+                    LegendePlaces(
+                      libre: _couleurDispo,
+                      maPlace: _couleurMaPlace,
+                      prise: _couleurPrise,
+                      reservee: _couleurVendu,
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.topCenter,
+                          child: SizedBox(
+                            width: petitEcran
+                                ? largeurEcran * 0.82
+                                : largeurEcran * 0.76,
+                            child: Padding(
+                              padding: const EdgeInsets.all(4.0),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: c.couleurPrimaireC,
+                                    width: 1.5,
+                                  ),
+                                  borderRadius: const BorderRadius.all(
+                                    Radius.circular(50),
+                                  ),
+                                  color: c.interieurDuCar,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 8.0),
+                                  child: Column(
+                                    children: [
+                                      // Rangée du fond aussi large que le bloc
+                                      // 2 places + 3 places : 59 s'aligne sur la
+                                      // colonne de gauche, 63 sur celle de droite.
+                                      IntrinsicWidth(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                _place(59),
+                                                _place(60),
+                                                _place(61),
+                                                _place(62),
+                                                _place(63),
+                                              ],
+                                            ),
+                                            IntrinsicHeight(
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          _place(54),
+                                                          _place(55),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(49),
+                                                          _place(50),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(44),
+                                                          _place(45),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(39),
+                                                          _place(40),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(34),
+                                                          _place(35),
+                                                        ],
+                                                      ),
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets.all(
+                                                              8.0,
+                                                            ),
+                                                        child: porte(),
+                                                      ),
+                                                      const SizedBox(height: 1),
+                                                      Row(
+                                                        children: [
+                                                          _place(29),
+                                                          _place(30),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(24),
+                                                          _place(25),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(19),
+                                                          _place(20),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(14),
+                                                          _place(15),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(9),
+                                                          _place(10),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _placeReservee(4),
+                                                          _placeReservee(5),
+                                                        ],
+                                                      ),
+                                                      // Porte avant, sur la même ligne que
+                                                      // le siège conducteur (bas de colonne).
+                                                      const Spacer(),
+                                                      SizedBox(
+                                                        height:
+                                                            largeurEcran *
+                                                                0.092 +
+                                                            6.6,
+                                                        child: Padding(
+                                                          padding:
+                                                              const EdgeInsets.only(
+                                                                left: 8.0,
+                                                              ),
+                                                          child: Center(
+                                                            child: porte(),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  SizedBox(
+                                                    width: largeurEcran * 0.09,
+                                                  ),
+                                                  Column(
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          _place(58),
+                                                          _place(57),
+                                                          _place(56),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(53),
+                                                          _place(52),
+                                                          _place(51),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(48),
+                                                          _place(47),
+                                                          _place(46),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(43),
+                                                          _place(42),
+                                                          _place(41),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(38),
+                                                          _place(37),
+                                                          _place(36),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(33),
+                                                          _place(32),
+                                                          _place(31),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(28),
+                                                          _place(27),
+                                                          _place(26),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(23),
+                                                          _place(22),
+                                                          _place(21),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(18),
+                                                          _place(17),
+                                                          _place(16),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(13),
+                                                          _place(12),
+                                                          _place(11),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _place(8),
+                                                          _place(7),
+                                                          _place(6),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          _placeReservee(3),
+                                                          _placeReservee(2),
+                                                          _placeReservee(1),
+                                                        ],
+                                                      ),
+                                                      Row(
+                                                        children: [
+                                                          SizedBox(
+                                                            width:
+                                                                largeurEcran *
+                                                                0.155,
+                                                          ),
+                                                          PlacesChauffeur(),
+                                                        ],
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.center,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
                                         children: [
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  _place(54),
-                                                  _place(55),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(49),
-                                                  _place(50),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(44),
-                                                  _place(45),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(39),
-                                                  _place(40),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(34),
-                                                  _place(35),
-                                                ],
-                                              ),
-                                              Padding(
-                                                padding: const EdgeInsets.all(
-                                                  8.0,
-                                                ),
-                                                child: porte(),
-                                              ),
-                                              const SizedBox(height: 1),
-                                              Row(
-                                                children: [
-                                                  _place(29),
-                                                  _place(30),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(24),
-                                                  _place(25),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(19),
-                                                  _place(20),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(14),
-                                                  _place(15),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(9),
-                                                  _place(10),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _placeReservee(4),
-                                                  _placeReservee(5),
-                                                ],
-                                              ),
-                                              // Porte avant, sur la même ligne que
-                                              // le siège conducteur (bas de colonne).
-                                              const Spacer(),
-                                              SizedBox(
-                                                height:
-                                                    largeurEcran * 0.092 + 10.6,
-                                                child: Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                        left: 8.0,
-                                                      ),
-                                                  child: Center(child: porte()),
-                                                ),
-                                              ),
-                                            ],
+                                          // Porte déplacée plus haut : on garde sa
+                                          // place (invisible) pour ne pas décaler
+                                          // le volant.
+                                          Visibility(
+                                            visible: false,
+                                            maintainSize: true,
+                                            maintainAnimation: true,
+                                            maintainState: true,
+                                            child: porte(),
                                           ),
-                                          SizedBox(width: largeurEcran * 0.09),
+                                          SizedBox(width: largeurEcran * 0.385),
                                           Column(
                                             children: [
-                                              Row(
-                                                children: [
-                                                  _place(58),
-                                                  _place(57),
-                                                  _place(56),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(53),
-                                                  _place(52),
-                                                  _place(51),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(48),
-                                                  _place(47),
-                                                  _place(46),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(43),
-                                                  _place(42),
-                                                  _place(41),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(38),
-                                                  _place(37),
-                                                  _place(36),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(33),
-                                                  _place(32),
-                                                  _place(31),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(28),
-                                                  _place(27),
-                                                  _place(26),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(23),
-                                                  _place(22),
-                                                  _place(21),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(18),
-                                                  _place(17),
-                                                  _place(16),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(13),
-                                                  _place(12),
-                                                  _place(11),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _place(8),
-                                                  _place(7),
-                                                  _place(6),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  _placeReservee(3),
-                                                  _placeReservee(2),
-                                                  _placeReservee(1),
-                                                ],
-                                              ),
-                                              Row(
-                                                children: [
-                                                  SizedBox(
-                                                    width: largeurEcran * 0.155,
+                                              Container(
+                                                height: largeurEcran * 0.10,
+                                                width: largeurEcran * 0.13,
+                                                decoration: const BoxDecoration(
+                                                  image: DecorationImage(
+                                                    image: AssetImage(
+                                                      'assets/images/volant4_sf.png',
+                                                    ),
+                                                    fit: BoxFit.contain,
                                                   ),
-                                                  PlacesChauffeur(),
-                                                ],
+                                                ),
                                               ),
                                             ],
                                           ),
                                         ],
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  // Porte déplacée plus haut : on garde sa
-                                  // place (invisible) pour ne pas décaler
-                                  // le volant.
-                                  Visibility(
-                                    visible: false,
-                                    maintainSize: true,
-                                    maintainAnimation: true,
-                                    maintainState: true,
-                                    child: porte(),
-                                  ),
-                                  SizedBox(width: largeurEcran * 0.385),
-                                  Column(
-                                    children: [
-                                      Container(
-                                        height: largeurEcran * 0.10,
-                                        width: largeurEcran * 0.13,
-                                        decoration: const BoxDecoration(
-                                          image: DecorationImage(
-                                            image: AssetImage(
-                                              'assets/images/volant4_sf.png',
-                                            ),
-                                            fit: BoxFit.contain,
-                                          ),
-                                        ),
-                                      ),
                                     ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
-      floatingActionButton: BlocSelector<BlocCompteur, CompteurState, int>(
+      bottomNavigationBar: BlocSelector<BlocCompteur, CompteurState, int>(
         selector: (state) => state.tickets,
-        builder: (context, ticketCount) {
-          return badges.Badge(
-            badgeStyle: badges.BadgeStyle(
-              badgeColor: c.couleurSecondaireA,
-              padding: const EdgeInsets.all(6),
-            ),
-            badgeAnimation: const badges.BadgeAnimation.fade(),
-            position: badges.BadgePosition.topEnd(top: -10, end: -6),
-            badgeContent: Text(
-              '$ticketCount',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: c.homeTextPrimary,
-              ),
-            ),
-            child: FloatingActionButton(
-              backgroundColor: c.authButtonDisabled,
-              onPressed: () => _naviguerVersTickets(context, ticketCount),
-              tooltip: 'Valider',
-              child: Text(
-                'Valider',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: largeurEcran * 0.035,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          );
-        },
+        builder: (context, ticketCount) => RecapSelection(
+          places: (_selectedSeats.toList()..sort()),
+          prixUnitaire: widget.prixDuBillet,
+          couleurBouton: c.authButtonDisabled,
+          couleurTexteBouton: Colors.white,
+          onValider: () => _naviguerVersTickets(context, ticketCount),
+        ),
       ),
     );
   }
@@ -892,6 +820,7 @@ class Places extends StatelessWidget {
             else
               Card(
                 color: couleurSiege,
+                margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -932,7 +861,7 @@ class Places extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: -4,
+              top: -6,
               child: Card(
                 color: _couleurAccoudoir,
                 shape: RoundedRectangleBorder(
@@ -1004,6 +933,7 @@ class PlacesReservees extends StatelessWidget {
         children: [
           Card(
             color: _couleurVendu,
+            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -1042,7 +972,7 @@ class PlacesReservees extends StatelessWidget {
             ),
           ),
           Positioned(
-            top: -4,
+            top: -6,
             child: Card(
               color: _couleurAccoudoir,
               shape: RoundedRectangleBorder(
@@ -1072,6 +1002,7 @@ class PlacesChauffeur extends StatelessWidget {
         children: [
           Card(
             color: _couleurChauffeur,
+            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -1110,7 +1041,7 @@ class PlacesChauffeur extends StatelessWidget {
             ),
           ),
           Positioned(
-            top: -4,
+            top: -6,
             child: Card(
               color: _couleurAccoudoir,
               shape: RoundedRectangleBorder(

@@ -6,17 +6,16 @@ import 'package:etv/mes_services/mesFonctions.dart';
 import 'package:etv/services/compte_a_rebours.dart';
 import 'package:etv/screens/choixPlace.dart';
 import 'package:socket_io_client_new/socket_io_client_new.dart' as io;
-import 'package:badges/badges.dart' as badges;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:etv/bloc/bloc.dart';
 import 'package:etv/bloc/event.dart';
 import 'package:etv/bloc/state.dart';
-import 'package:etv/config/app_colors.dart';
 import 'package:etv/config/config.dart';
 import 'package:etv/mes_services/auth_service.dart';
 import 'package:etv/models/models.dart';
 import 'package:etv/screens/listeTicketAvantpaiement.dart';
+import 'package:etv/screens/places_commun.dart';
 import 'package:etv/services/api_client.dart';
 import 'package:etv/services/token_storage.dart';
 
@@ -463,258 +462,185 @@ class _ChoixPlacesVipState extends State<ChoixPlacesVip> {
   Widget build(BuildContext context) {
     final c = Config.colors;
     final double screenWidth = MediaQuery.of(context).size.width;
-    final double screenHeight = MediaQuery.of(context).size.height;
 
     return Scaffold(
       backgroundColor: _vipFond,
       appBar: AppBar(
-        toolbarHeight: screenHeight * 0.07,
+        toolbarHeight: 52,
         iconTheme: IconThemeData(color: c.homeAccent),
         backgroundColor: c.authButtonDisabled,
         elevation: 0,
         centerTitle: true,
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(kIconeVip, color: _vipOr, size: screenWidth * 0.045),
-                  const SizedBox(width: 6),
-                  Text(
-                    "${widget.depart} → ${widget.destination}",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: screenWidth * 0.040,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                "${widget.date} • ${formaterHeure(widget.heure)} h",
-                style: TextStyle(
-                  color: c.couleurTertiaire,
-                  fontWeight: FontWeight.w500,
-                  fontSize: screenWidth * 0.030,
-                ),
-              ),
-            ],
-          ),
+        title: EnTeteTrajet(
+          trajet: '${widget.depart} → ${widget.destination}',
+          detail: '${formaterHeure(widget.heure)} h · VIP',
         ),
-        actions: [
-          // Temps restant du compte à rebours partagé.
-          ValueListenableBuilder<int>(
-            valueListenable: CompteARebours.instance.secondesRestantes,
-            builder: (context, secondes, _) =>
-              Padding(
-                padding: EdgeInsets.only(right: screenWidth * 0.02),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: secondes <= 10 ? Colors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '$secondes s',
-                      style: TextStyle(
-                        color: secondes <= 10 ? c.authButtonDisabled : _vipOr,
-                        fontWeight: FontWeight.bold,
-                        fontSize: screenWidth * 0.040,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ),
-          BlocBuilder<BlocCompteur, CompteurState>(
-            builder: (context, state) {
-              return IconButton(
-                onPressed: () => _naviguerVersTickets(context, state),
-                icon: badges.Badge(
-                  badgeStyle: badges.BadgeStyle(badgeColor: _vipOr),
-                  badgeAnimation: const badges.BadgeAnimation.fade(),
-                  position: badges.BadgePosition.topEnd(top: -12, end: -10),
-                  badgeContent: Text(
-                    "${state.tickets}",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: c.homeTextPrimary,
-                    ),
-                  ),
-                  child: Icon(Icons.receipt_outlined, color: _vipOr),
-                ),
-              );
-            },
-          ),
-        ],
+        actions: const [PiluleTemps()],
       ),
       body: _isLoading
           ? Center(child: CircularProgressIndicator(color: _vipOr))
           : Container(
               color: c.homeBackground,
               child: Center(
-                child: SingleChildScrollView(
-                  child: SizedBox(
-                    width: petitEcran ? screenWidth * 0.72 : screenWidth * 0.76,
-                    child: Padding(
-                      padding: const EdgeInsets.all(4.0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: _vipOr, width: 1.5),
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(50),
-                          ),
-                          color: c.couleurTertiaire.withValues(alpha: 0.35),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
-                          child: Column(
-                            children: [
-                              // ── CORPS DU BUS 2+2 ─────────────────────────
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // ── RANGÉE GAUCHE ─────────────────────────
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      // Dernière rangée (dans la même colonne
-                                      // pour être alignée sur les autres).
-                                      _rangee2([50, 49]),
-                                      _rangee2([41, 42]),
-                                      _rangee2([37, 38]),
-                                      _rangee2([33, 34]),
-                                      _rangee2([29, 30]),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 8.0,
-                                          bottom: 8.0,
-                                          left: 8.0,
-                                        ),
-                                        child: porte(),
-                                      ),
-                                      _rangee2([25, 26]),
-                                      _rangee2([21, 22]),
-                                      _rangee2([17, 18]),
-                                      _rangee2([13, 14]),
-                                      _rangee2([9, 10]),
-                                      _rangee2([5, 6]),
-                                      Row(
-                                        children: [
-                                          PlacesVipReservees(numero: 1),
-                                          PlacesVipReservees(numero: 2),
-                                        ],
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          left: 10,
-                                          top: 10.0,
-                                        ),
-                                        child: porte(),
-                                      ),
-                                    ],
+                child: Column(
+                  children: [
+                    LegendePlaces(
+                      libre: _vipSiege,
+                      maPlace: _vipMaPlace,
+                      prise: _vipSiegeOccupe,
+                      reservee: _vipSiegeReserve,
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.topCenter,
+                          child: SizedBox(
+                            width: petitEcran
+                                ? screenWidth * 0.72
+                                : screenWidth * 0.76,
+                            child: Padding(
+                              padding: const EdgeInsets.all(4.0),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: _vipOr, width: 1.5),
+                                  borderRadius: const BorderRadius.all(
+                                    Radius.circular(50),
                                   ),
-
-                                  // ── COULOIR ───────────────────────────────
-                                  SizedBox(width: screenWidth * 0.09),
-
-                                  // ── RANGÉE DROITE ─────────────────────────
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                  color: c.couleurTertiaire.withValues(
+                                    alpha: 0.35,
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 4.0),
+                                  child: Column(
                                     children: [
-                                      // Dernière rangée.
-                                      _rangee2([48, 47]),
-                                      _rangee2([45, 46]),
-                                      _rangee2([43, 44]),
-                                      _rangee2([39, 40]),
-                                      _rangee2([35, 36]),
-                                      _rangee2([31, 32]),
-                                      const SizedBox(height: 4),
-                                      _rangee2([27, 28]),
-                                      _rangee2([23, 24]),
-                                      _rangee2([19, 20]),
-                                      _rangee2([15, 16]),
-                                      _rangee2([11, 12]),
-                                      _rangee2([7, 8]),
+                                      // ── CORPS DU BUS 2+2 ─────────────────────────
                                       Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          PlacesVipReservees(numero: 3),
-                                          PlacesVipReservees(numero: 4),
-                                        ],
-                                      ),
-                                      Row(
-                                        children: [
-                                          const SizedBox(width: 10),
-                                          PlacesVipChauffeur(),
-                                        ],
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: 4.0,
-                                        ),
-                                        child: Container(
-                                          height: screenWidth * 0.10,
-                                          width: screenWidth * 0.13,
-                                          decoration: const BoxDecoration(
-                                            image: DecorationImage(
-                                              image: AssetImage(
-                                                'assets/images/volant4_sf.png',
+                                          // ── RANGÉE GAUCHE ─────────────────────────
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              // Dernière rangée (dans la même colonne
+                                              // pour être alignée sur les autres).
+                                              _rangee2([50, 49]),
+                                              _rangee2([41, 42]),
+                                              _rangee2([37, 38]),
+                                              _rangee2([33, 34]),
+                                              _rangee2([29, 30]),
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  right: 8.0,
+                                                  bottom: 8.0,
+                                                  left: 8.0,
+                                                ),
+                                                child: porte(),
                                               ),
-                                              fit: BoxFit.contain,
-                                            ),
+                                              _rangee2([25, 26]),
+                                              _rangee2([21, 22]),
+                                              _rangee2([17, 18]),
+                                              _rangee2([13, 14]),
+                                              _rangee2([9, 10]),
+                                              _rangee2([5, 6]),
+                                              Row(
+                                                children: [
+                                                  PlacesVipReservees(numero: 1),
+                                                  PlacesVipReservees(numero: 2),
+                                                ],
+                                              ),
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  left: 10,
+                                                  top: 10.0,
+                                                ),
+                                                child: porte(),
+                                              ),
+                                            ],
                                           ),
-                                        ),
+
+                                          // ── COULOIR ───────────────────────────────
+                                          SizedBox(width: screenWidth * 0.09),
+
+                                          // ── RANGÉE DROITE ─────────────────────────
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                              // Dernière rangée.
+                                              _rangee2([48, 47]),
+                                              _rangee2([45, 46]),
+                                              _rangee2([43, 44]),
+                                              _rangee2([39, 40]),
+                                              _rangee2([35, 36]),
+                                              _rangee2([31, 32]),
+                                              const SizedBox(height: 4),
+                                              _rangee2([27, 28]),
+                                              _rangee2([23, 24]),
+                                              _rangee2([19, 20]),
+                                              _rangee2([15, 16]),
+                                              _rangee2([11, 12]),
+                                              _rangee2([7, 8]),
+                                              Row(
+                                                children: [
+                                                  PlacesVipReservees(numero: 3),
+                                                  PlacesVipReservees(numero: 4),
+                                                ],
+                                              ),
+                                              Row(
+                                                children: [
+                                                  const SizedBox(width: 10),
+                                                  PlacesVipChauffeur(),
+                                                ],
+                                              ),
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 4.0,
+                                                ),
+                                                child: Container(
+                                                  height: screenWidth * 0.10,
+                                                  width: screenWidth * 0.13,
+                                                  decoration: const BoxDecoration(
+                                                    image: DecorationImage(
+                                                      image: AssetImage(
+                                                        'assets/images/volant4_sf.png',
+                                                      ),
+                                                      fit: BoxFit.contain,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
-      floatingActionButton: BlocBuilder<BlocCompteur, CompteurState>(
-        builder: (context, state) {
-          return badges.Badge(
-            badgeStyle: badges.BadgeStyle(
-              badgeColor: c.authButtonDisabled,
-              padding: const EdgeInsets.all(6),
-            ),
-            badgeAnimation: const badges.BadgeAnimation.fade(),
-            position: badges.BadgePosition.topEnd(top: -10, end: -6),
-            badgeContent: Text(
-              '${state.tickets}',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: _vipFond,
-              ),
-            ),
-            child: FloatingActionButton(
-              backgroundColor: _vipOr,
-              onPressed: () => _naviguerVersTickets(context, state),
-              child: Text(
-                'Valider',
-                style: TextStyle(
-                  color: c.homeTextPrimary,
-                  fontSize: screenWidth * 0.035,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          );
-        },
+      bottomNavigationBar: BlocBuilder<BlocCompteur, CompteurState>(
+        builder: (context, state) => RecapSelection(
+          places: (_selectedSeats.toList()..sort()),
+          prixUnitaire: widget.prixDuBillet,
+          couleurBouton: _vipOr,
+          couleurTexteBouton: c.homeTextPrimary,
+          onValider: () => _naviguerVersTickets(context, state),
+        ),
       ),
     );
   }

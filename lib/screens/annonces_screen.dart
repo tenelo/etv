@@ -70,7 +70,7 @@ class _AnnoncesScreenState extends State<AnnoncesScreen> {
     return Scaffold(
       backgroundColor: c.homeBackground,
       body: NestedScrollView(
-        headerSliverBuilder: (_, __) => [
+        headerSliverBuilder: (_, _) => [
           SliverAppBar(
             expandedHeight: 150,
             pinned: true,

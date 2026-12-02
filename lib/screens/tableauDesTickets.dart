@@ -9,8 +9,7 @@ import 'package:etv/screens/detailsTickets.dart';
 import 'package:etv/services/api_client.dart';
 
 class TableauDeTickets extends StatefulWidget {
-  const TableauDeTickets({Key? key, required this.idUtilisateur})
-    : super(key: key);
+  const TableauDeTickets({super.key, required this.idUtilisateur});
   final String idUtilisateur;
 
   @override
